@@ -8,7 +8,9 @@
 #include "../../Vulkan/headers/vulkanpipeline.h"
 #include "../../Vulkan/headers/vulkanbuffer.h"
 #include "../../Vulkan/headers/vulkancommand.h"
+#include "../../Renderer/headers/Camera.h"
 
+#include <glm/gtc/matrix_transform.hpp>
 #include <QDebug>
 
 void MainWindow::initializeVulkan()
@@ -25,45 +27,85 @@ void MainWindow::initializeVulkan()
     VkDevice logical_device = m_vulkan->getLogicalDevice();
 
     if (logical_device == VK_NULL_HANDLE)
+        throw std::runtime_error("logical_device is NULL!");
+
+    VkPhysicalDevice physical_device =
+        m_vulkan->getPhysicalDevice();
+
+    if (physical_device == VK_NULL_HANDLE)
         throw std::runtime_error("physical_device is NULL!");
 
-    QueueFamilyIndices indices = m_vulkan->getQueueFamilies();
+    QueueFamilyIndices indices =
+        m_vulkan->getQueueFamilies();
+
 
     if (!m_swapchain->createSwapChain(m_renderWidget->window()->width(),
                                       m_renderWidget->window()->height(),
                                       indices,
                                       logical_device,
-                                      m_vulkan->getPhysicalDevice(),
+                                      physical_device,
                                       m_vulkan->getSurface()))
     {
         qCritical() << "CRITICAL ERROR: Swapchain creation error!";
+        throw std::runtime_error("Swapchain creation failed!");
     }
 
-    VkExtent2D swapchain_extent =  m_swapchain->getSwapchainExtent();
+    VkExtent2D swapchain_extent =
+        m_swapchain->getSwapchainExtent();
 
     m_swapchain->createImageViews(logical_device);
-    std::vector<VkImageView> swapchain_image_view = m_swapchain->getSwapchainImageViews();
-    m_renderer->createRenderPass(logical_device, m_swapchain->getSwapchainImageFormat());
 
-    VkRenderPass render_pass = m_renderer->getRenderPass();
+    std::vector<VkImageView> swapchain_image_views =
+        m_swapchain->getSwapchainImageViews();
+
+    VkFormat depth_format =
+        m_vulkan_buffers->findDepthFormat(physical_device);
+
+    m_vulkan_buffers->createDepthResources(
+        logical_device,
+        physical_device,
+        swapchain_extent);
+
+    m_renderer->createRenderPass(
+        logical_device,
+        m_swapchain->getSwapchainImageFormat(),
+        depth_format);
+
+    VkRenderPass render_pass =
+        m_renderer->getRenderPass();
+
+    m_graphics_pipeline->createDescriptorSetLayout(logical_device);
 
     m_graphics_pipeline->createGraphicsPipeline(render_pass,
-                                                swapchain_image_view,
+                                                swapchain_image_views,
                                                 swapchain_extent,
                                                 logical_device);
 
     m_vulkan_buffers->createFrameBuffers(render_pass,
-                                         swapchain_image_view,
+                                         swapchain_image_views,
                                          swapchain_extent,
                                          logical_device);
 
-    m_vulkan_command->createCommandPool(logical_device, indices);
+    m_vulkan_command->createCommandPool(logical_device,
+                                        indices);
 
-    m_vulkan_buffers->createVertexBuffer(logical_device, m_vulkan->getPhysicalDevice());
+    m_vulkan_buffers->createVertexBuffer(logical_device,
+                                         physical_device);
+
+    m_vulkan_buffers->createIndexBuffer(logical_device,
+                                        physical_device);
+
+    m_vulkan_buffers->createUniformBuffer(logical_device,
+                                          physical_device);
+
+    m_vulkan_buffers->createDescriptorPool(logical_device);
+    m_vulkan_buffers->createDescriptorSet(logical_device,
+                                          m_graphics_pipeline->getDescriptorSetLayout());
 
     m_vulkan_command->createCommandBuffer(logical_device);
 
-    m_renderer->CreateSyncObjects(logical_device);
+    m_renderer->CreateSyncObjects(
+        logical_device);
 }
 
 void MainWindow::drawFrame()
@@ -88,12 +130,43 @@ void MainWindow::drawFrame()
 
     vkResetFences(logical_device, 1, &in_flight_fence);
 
+    UniformBufferObject ubo{};
+
+    auto current_time = std::chrono::steady_clock::now();
+    float delta_time = std::chrono::duration<float>(current_time - m_last_frame_time).count();
+    delta_time = std::min(delta_time, 0.1f);
+    m_last_frame_time = current_time;
+
+    qDebug() << "Before camera keyboard processition: m_forward = " << m_forward;
+    m_camera->processKeyboard(m_forward, m_backward, m_left, m_right, delta_time);
+
+    ubo.model = glm::mat4(1.0f);
+    ubo.view = m_camera->getMatrixView();
+
+    VkExtent2D extent = m_swapchain->getSwapchainExtent();
+
+    ubo.proj = glm::perspective(glm::radians(45.0f),
+                                extent.width / static_cast<float>(extent.height),
+                                0.1f,
+                                100.0f);
+
+    // Vulkan has inverted Y compared to OpenGL's usual projection convention.
+    ubo.proj[1][1] *= -1.0f;
+
+    m_vulkan_buffers->updateUniformBuffer(
+        logical_device,
+        ubo);
+
     vkResetCommandBuffer(m_vulkan_command->getCommandBuffer(), 0);
-    m_vulkan_command->recordCommandBuffer(m_vulkan_buffers->getSwapchainFrameBuffer(image_index),
-                                          m_renderer->getRenderPass(),
-                                          m_swapchain->getSwapchainExtent(),
-                                          m_graphics_pipeline->getGraphicsPipeline(),
-                                          m_vulkan_buffers->getVertexBuffer());
+    m_vulkan_command->recordCommandBuffer(
+        m_vulkan_buffers->getSwapchainFrameBuffer(image_index),
+        m_renderer->getRenderPass(),
+        m_swapchain->getSwapchainExtent(),
+        m_graphics_pipeline->getGraphicsPipeline(),
+        m_graphics_pipeline->getPipelineLayout(),
+        m_vulkan_buffers->getVertexBuffer(),
+        m_vulkan_buffers->getIndexBuffer(),
+        m_vulkan_buffers->getDescriptorSet());
 
     VkSemaphore wait_semaphores[] = {m_renderer->getImageAvailableSemaphore()};
     VkSemaphore signal_semaphores[] = {m_renderer->getFinishedSemaphore()};
@@ -128,20 +201,177 @@ void MainWindow::drawFrame()
     vkQueuePresentKHR(m_vulkan->getPresentQueue(), &present_info);
 }
 
+void MainWindow::keyPressEvent(QKeyEvent *event)
+{
+    qDebug() << "PRESSING KEY: " << event->key();
+    switch(event->key())
+    {
+    case Qt::Key_W:
+        m_forward = true;
+        qDebug() << "W PRESSED";
+        break;
+
+    case Qt::Key_A:
+        m_left = true;
+        break;
+
+    case Qt::Key_S:
+        m_backward = true;
+        break;
+
+    case Qt::Key_D:
+        m_right = true;
+        break;
+
+    default:
+        QMainWindow::keyPressEvent(event);
+        break;
+    }
+}
+
+void MainWindow::keyReleaseEvent(QKeyEvent *event)
+{
+    qDebug() << "RELEASING KEY: " << event->key();
+    switch(event->key())
+    {
+    case Qt::Key_W:
+        m_forward = false;
+        qDebug() << "W RELEASED";
+        break;
+
+    case Qt::Key_A:
+        m_left = false;
+        break;
+
+    case Qt::Key_S:
+        m_backward = false;
+        break;
+
+    case Qt::Key_D:
+        m_right = false;
+        break;
+
+    default:
+        QMainWindow::keyReleaseEvent(event);
+        break;
+    }
+}
+
+void MainWindow::mouseMoveEvent(QMouseEvent *event)
+{
+    QMainWindow::mouseMoveEvent(event);
+}
+
+void MainWindow::handleMouseMovement(const QPointF& globalPosition)
+{
+    float mouseX = static_cast<float>(globalPosition.x());
+    float mouseY = static_cast<float>(globalPosition.y());
+
+    if (m_first_mouse)
+    {
+        m_last_mouseX = mouseX;
+        m_last_mouseY = mouseY;
+        m_first_mouse = false;
+        return;
+    }
+
+    float xOffset = mouseX - m_last_mouseX;
+    float yOffset = mouseY - m_last_mouseY;
+
+    m_last_mouseX = mouseX;
+    m_last_mouseY = mouseY;
+
+    m_camera->ProcessMouseMovement(xOffset, yOffset);
+}
+
+bool MainWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    switch (event->type())
+    {
+        case QEvent::KeyPress:
+        {
+            auto* key_event = static_cast<QKeyEvent*>(event);
+
+            if (key_event->isAutoRepeat())
+                break;
+
+            switch (key_event->key())
+            {
+            case Qt::Key_W: m_forward = true; break;
+            case Qt::Key_S: m_backward = true; break;
+            case Qt::Key_A: m_left = true; break;
+            case Qt::Key_D: m_right = true; break;
+            default: break;
+            }
+
+            break;
+        }
+
+        case QEvent::KeyRelease:
+        {
+            auto* key_event = static_cast<QKeyEvent*>(event);
+
+            if (key_event->isAutoRepeat())
+                break;
+
+            switch (key_event->key())
+            {
+            case Qt::Key_W: m_forward = false; break;
+            case Qt::Key_S: m_backward = false; break;
+            case Qt::Key_A: m_left = false; break;
+            case Qt::Key_D: m_right = false; break;
+            default: break;
+            }
+
+            break;
+        }
+
+        case QEvent::MouseMove:
+        {
+            auto* mouse_event = static_cast<QMouseEvent*>(event);
+
+            QPointF global_position = mouse_event->globalPosition();
+            QPoint local_position = mapFromGlobal(global_position.toPoint());
+
+            if (rect().contains(local_position))
+            {
+                handleMouseMovement(global_position);
+            }
+
+            break;
+        }
+
+        default:
+            break;
+    }
+
+    return QMainWindow::eventFilter(watched, event);
+}
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
 {
+    m_render_timer = new QTimer(this);
+
+    connect(m_render_timer, &QTimer::timeout, this, &MainWindow::drawFrame);
+
     m_vulkan = new VulkanContext();
     m_swapchain = new VulkanSwapchain();
     m_renderer = new Renderer();
     m_graphics_pipeline = new VulkanPipeline();
     m_vulkan_buffers = new vulkanBuffer();
     m_vulkan_command = new VulkanCommand();
-
+    m_camera = new Camera();
     ui->setupUi(this);
 
     m_renderWidget = new VulkanRenderWidget(this);
+
+    qApp->installEventFilter(this);
+
+    setMouseTracking(true);
+    ui->centralwidget->setMouseTracking(true);
+    m_renderWidget->setMouseTracking(true);
 
     if (!ui->centralwidget->layout()) {
         auto* layout = new QVBoxLayout(ui->centralwidget);
@@ -149,22 +379,34 @@ MainWindow::MainWindow(QWidget *parent)
     }
 
     ui->centralwidget->layout()->addWidget(m_renderWidget);
+
+    m_last_frame_time = std::chrono::steady_clock::now();
 }
 
 MainWindow::~MainWindow()
 {
     VkDevice device = m_vulkan->getLogicalDevice();
 
-    vkDeviceWaitIdle(device);
+    if (device != VK_NULL_HANDLE)
+        vkDeviceWaitIdle(device);
+
+    // Destroy command buffers and command pool first.
+    m_vulkan_command->cleanup(device);
+
+    // Pipeline must be destroyed before its render pass.
+    m_graphics_pipeline->cleanup(device);
+
+    // Framebuffers and depth resources must be destroyed
+    // before the render pass and swapchain.
+    m_vulkan_buffers->cleanup(device);
 
     m_renderer->cleanup(device);
-    m_graphics_pipeline->cleanup(device);
-    m_vulkan_buffers->cleanup(device);
-    m_vulkan_command->cleanup(device);
+
     m_swapchain->cleanup(device);
     m_vulkan->cleanup();
 
     delete m_renderer;
+    delete m_camera;
     delete m_graphics_pipeline;
     delete m_vulkan_buffers;
     delete m_vulkan_command;

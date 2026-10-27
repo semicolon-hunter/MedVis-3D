@@ -25,8 +25,29 @@ public:
     void createVertexBuffer(const VkDevice &logical_device,
                             const VkPhysicalDevice& physical_device);
 
+    void createIndexBuffer( const VkDevice& logical_device,
+                            const VkPhysicalDevice& physical_device);
+
+    void createUniformBuffer(const VkDevice& logical_device,
+                             const VkPhysicalDevice& physical_device);
+
+    void updateUniformBuffer(const VkDevice& logical_device,
+                             const UniformBufferObject& ubo);
+
+    void createDescriptorPool(const VkDevice& logical_device);
+    void createDescriptorSet( const VkDevice& logical_device,
+                             VkDescriptorSetLayout descriptor_set_layout);
+
+    VkFormat findDepthFormat(const VkPhysicalDevice& physical_device);
+    void createDepthResources(const VkDevice& logical_device,
+                              const VkPhysicalDevice& physical_device,
+                              const VkExtent2D& swapchain_extent);
+
+
     VkBuffer getVertexBuffer() const noexcept {return vertex_buffer;}
+    VkBuffer getIndexBuffer() const noexcept {return index_buffer;}
     VkFramebuffer getSwapchainFrameBuffer(int image_index) const noexcept {return swapchain_frame_buffers[image_index];}
+    VkDescriptorSet getDescriptorSet() const noexcept {return descriptor_set;}
 
 private:
     uint32_t findMemoryType(uint32_t typeFilter,
@@ -37,6 +58,20 @@ private:
 
     VkBuffer vertex_buffer = VK_NULL_HANDLE;
     VkDeviceMemory vertex_buffer_memory = VK_NULL_HANDLE;
+
+    VkBuffer index_buffer = VK_NULL_HANDLE;
+    VkDeviceMemory index_buffer_memory = VK_NULL_HANDLE;
+
+    VkBuffer uniform_buffer = VK_NULL_HANDLE;
+    VkDeviceMemory uniform_buffer_memory = VK_NULL_HANDLE;
+
+    VkDescriptorPool descriptor_pool = VK_NULL_HANDLE;
+    VkDescriptorSet descriptor_set = VK_NULL_HANDLE;
+
+    VkImage depth_image = VK_NULL_HANDLE;
+    VkDeviceMemory depth_image_memory = VK_NULL_HANDLE;
+    VkImageView depth_image_view = VK_NULL_HANDLE;
+    VkFormat depth_format = VK_FORMAT_UNDEFINED;
 };
 
 #endif // VULKANBUFFER_H

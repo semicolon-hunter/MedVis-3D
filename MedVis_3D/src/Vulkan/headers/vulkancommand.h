@@ -22,7 +22,10 @@ public:
                              const VkRenderPass&    render_pass,
                              const VkExtent2D&      swapchain_extent,
                              const VkPipeline&      graphics_pipeline,
-                             const VkBuffer&        vertex_buffer);
+                             const VkPipelineLayout& pipeline_layout,
+                             const VkBuffer&        vertex_buffer,
+                             const VkBuffer&        index_buffer,
+                             const VkDescriptorSet& descriptor_set);
 
     VkCommandBuffer getCommandBuffer() const noexcept {return command_buffer;}
 

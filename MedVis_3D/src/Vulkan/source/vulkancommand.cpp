@@ -34,7 +34,10 @@ void VulkanCommand::recordCommandBuffer(const VkFramebuffer& framebuffer,
                                         const VkRenderPass& render_pass,
                                         const VkExtent2D& swapchain_extent,
                                         const VkPipeline& graphics_pipeline,
-                                        const VkBuffer& vertex_buffer)
+                                        const VkPipelineLayout& pipeline_layout,
+                                        const VkBuffer& vertex_buffer,
+                                        const VkBuffer& index_buffer,
+                                        const VkDescriptorSet& descriptor_set)
 {
     VkCommandBufferBeginInfo begin_info{};
     begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -45,7 +48,13 @@ void VulkanCommand::recordCommandBuffer(const VkFramebuffer& framebuffer,
         throw std::runtime_error("failed to begin recording command buffer!");
     }
 
-    VkClearValue clear_color = {{{0.0f, 0.0f, 0.0f, 1.0f}}};
+    VkClearValue clear_values[2]{};
+
+    // Attachment 0: color
+    clear_values[0].color = {{0.0f, 0.0f, 0.0f, 1.0f}};
+
+    // Attachment 1: depth
+    clear_values[1].depthStencil = {1.0f, 0};
 
     VkRenderPassBeginInfo render_pass_info{};
     render_pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -53,12 +62,20 @@ void VulkanCommand::recordCommandBuffer(const VkFramebuffer& framebuffer,
     render_pass_info.framebuffer = framebuffer;
     render_pass_info.renderArea.offset = {0, 0};
     render_pass_info.renderArea.extent = swapchain_extent;
-    render_pass_info.clearValueCount = 1;
-    render_pass_info.pClearValues = &clear_color;
+    render_pass_info.clearValueCount = 2;
+    render_pass_info.pClearValues = clear_values;
 
     vkCmdBeginRenderPass(command_buffer, &render_pass_info, VK_SUBPASS_CONTENTS_INLINE);
 
     vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, graphics_pipeline);
+    vkCmdBindDescriptorSets(command_buffer,
+                            VK_PIPELINE_BIND_POINT_GRAPHICS,
+                            pipeline_layout,
+                            0,
+                            1,
+                            &descriptor_set,
+                            0,
+                            nullptr);
 
     VkViewport viewport{};
     viewport.x = 0.0f;
@@ -77,8 +94,16 @@ void VulkanCommand::recordCommandBuffer(const VkFramebuffer& framebuffer,
     VkBuffer vertex_buffers[] = {vertex_buffer};
     VkDeviceSize offsets[] = {0};
     vkCmdBindVertexBuffers(command_buffer, 0, 1, vertex_buffers, offsets);
+    vkCmdBindIndexBuffer(command_buffer, index_buffer, 0, VK_INDEX_TYPE_UINT32);
 
-    vkCmdDraw(command_buffer, 3, 1, 0, 0);
+    vkCmdDrawIndexed(
+        command_buffer,
+        static_cast<uint32_t>(indices.size()),
+        1,
+        0,
+        0,
+        0
+        );
 
     vkCmdEndRenderPass(command_buffer);
 

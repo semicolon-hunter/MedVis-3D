@@ -23,7 +23,11 @@ public:
                                 const VkExtent2D& swapchain_extent,
                                 const VkDevice &logical_device);
 
+    void createDescriptorSetLayout(const VkDevice& logical_device);
+
     VkPipeline getGraphicsPipeline() const noexcept {return graphics_pipeline;}
+    VkDescriptorSetLayout getDescriptorSetLayout() const noexcept {return descriptor_set_layout;}
+    VkPipelineLayout getPipelineLayout() const noexcept {return pipeline_layout;}
 
     void cleanup(const VkDevice& logical_device);
 
@@ -33,6 +37,7 @@ private:
 
     VkPipelineLayout pipeline_layout = VK_NULL_HANDLE;
     VkPipeline graphics_pipeline = VK_NULL_HANDLE;
+    VkDescriptorSetLayout descriptor_set_layout = VK_NULL_HANDLE;
 };
 
 #endif // VULKANPIPELINE_H

@@ -8,11 +8,17 @@
 #include <QMainWindow>
 #include <qlayout.h>
 #include <QTimer>
+#include <QKeyEvent>
+#include <QMouseEvent>
+#include <chrono>
+#include <QEvent>
+#include <QPointF>
 
 class VulkanRenderWidget;
 class VulkanContext;
 class VulkanSwapchain;
 class Renderer;
+class Camera;
 class VulkanPipeline;
 class vulkanBuffer;
 class VulkanCommand;
@@ -35,10 +41,32 @@ public:
 
     void initializeVulkan();
     void drawFrame();
+    void startRendererLoop() {m_render_timer->start(RENDER_INTERVAL_MS);}
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override;
+    void keyReleaseEvent(QKeyEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
+    void handleMouseMovement(const QPointF& globalPosition);
+
     Ui::MainWindow *ui;
-    QTimer* m_renderTimer;
+    QTimer* m_render_timer;
+
+    std::chrono::steady_clock::time_point m_last_frame_time;
+
+    bool m_forward  = false;
+    bool m_backward = false;
+    bool m_left     = false;
+    bool m_right    = false;
+
+    float m_last_mouseX = 0.0f;
+    float m_last_mouseY = 0.0f;
+
+    bool m_first_mouse = true;
 
     VulkanRenderWidget* m_renderWidget;
     VulkanContext*      m_vulkan;
@@ -47,6 +75,8 @@ private:
     VulkanPipeline*     m_graphics_pipeline;
     vulkanBuffer*       m_vulkan_buffers;
     VulkanCommand*      m_vulkan_command;
+    Camera*             m_camera;
 
+    static constexpr int RENDER_INTERVAL_MS = 16;
 };
 #endif // MAINWINDOW_H

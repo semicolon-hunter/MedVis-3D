@@ -35,14 +35,15 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
         src/Vulkan/headers/vulkanbuffer.h src/Vulkan/source/vulkanbuffer.cpp
         src/Vulkan/headers/vulkanimage.h src/Vulkan/source/vulkanimage.cpp
         src/Vulkan/headers/vulkancommand.h src/Vulkan/source/vulkancommand.cpp
+
         src/Renderer/headers/Renderer.h
         src/Renderer/source/Renderer.cpp
         src/Renderer/headers/VolumeRenderer.h
         src/Renderer/source/VolumeRenderer.cpp
         src/Renderer/headers/SliceRenderer.h
         src/Renderer/source/SliceRenderer.cpp
-        src/Renderer/headers/Camera.h
-        src/Renderer/source/Camera.cpp
+
+
         src/Medical/headers/DicomLoader.h
         src/Medical/source/DicomLoader.cpp
         src/Medical/headers/VolumeData.h
@@ -50,6 +51,8 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets)
         src/ui/headers/vulkanrenderwindow.h src/ui/source/vulkanrenderwindow.cpp
         src/ui/headers/vulkanrenderwidget.h src/ui/source/vulkanrenderwidget.cpp
         src/Vulkan/headers/structs.h
+        src/Renderer/headers/Camera.h
+        src/Renderer/source/Camera.cpp
 
     )
 # Define target properties for Android with Qt 6 as:

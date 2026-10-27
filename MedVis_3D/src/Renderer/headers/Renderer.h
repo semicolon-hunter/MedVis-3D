@@ -10,7 +10,8 @@ class Renderer
 {
 public:
     void createRenderPass(const VkDevice& logical_device,
-                          const VkFormat& swapchain_image_format);
+                          const VkFormat& swapchain_image_format,
+                          const VkFormat& depth_format);
 
     VkRenderPass getRenderPass() const noexcept {return render_pass;}
     VkSemaphore getImageAvailableSemaphore() const noexcept {return image_available_semaphore;}

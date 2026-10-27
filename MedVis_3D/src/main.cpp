@@ -27,8 +27,7 @@ int main(int argc, char *argv[])
         app.processEvents();
 
         window.initializeVulkan();
-
-        window.drawFrame();
+        window.startRendererLoop();
 
         return app.exec();
 
