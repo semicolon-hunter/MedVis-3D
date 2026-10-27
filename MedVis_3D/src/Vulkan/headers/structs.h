@@ -8,34 +8,39 @@
 #include <array>
 #include <vector>
 
-struct Vertex
-{
+struct Vertex {
     glm::vec3 pos;
     glm::vec3 color;
+    glm::vec2 texCoord;
 
-    static VkVertexInputBindingDescription getBindingDescription()
-    {
-        VkVertexInputBindingDescription desc{};
-        desc.binding = 0;
-        desc.stride = sizeof(Vertex);
-        desc.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
-        return desc;
+    static VkVertexInputBindingDescription getBindingDescription() {
+        VkVertexInputBindingDescription bindingDescription{};
+        bindingDescription.binding = 0;
+        bindingDescription.stride = sizeof(Vertex);
+        bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+        return bindingDescription;
     }
 
-    static std::array<VkVertexInputAttributeDescription, 2> getAttributeDescription()
-    {
-        std::array<VkVertexInputAttributeDescription, 2> attrs{};
-        attrs[0].binding = 0;
-        attrs[0].format = VK_FORMAT_R32G32B32_SFLOAT;
-        attrs[0].location = 0;
-        attrs[0].offset = offsetof(Vertex, pos);
+    static std::array<VkVertexInputAttributeDescription, 3>
+    getAttributeDescription() {
+        std::array<VkVertexInputAttributeDescription, 3> attributes{};
 
-        attrs[1].binding = 0;
-        attrs[1].format = VK_FORMAT_R32G32B32_SFLOAT;
-        attrs[1].location = 1;
-        attrs[1].offset = offsetof(Vertex, color);
+        attributes[0].binding = 0;
+        attributes[0].location = 0;
+        attributes[0].format = VK_FORMAT_R32G32B32_SFLOAT;
+        attributes[0].offset = offsetof(Vertex, pos);
 
-        return attrs;
+        attributes[1].binding = 0;
+        attributes[1].location = 1;
+        attributes[1].format = VK_FORMAT_R32G32B32_SFLOAT;
+        attributes[1].offset = offsetof(Vertex, color);
+
+        attributes[2].binding = 0;
+        attributes[2].location = 2;
+        attributes[2].format = VK_FORMAT_R32G32_SFLOAT;
+        attributes[2].offset = offsetof(Vertex, texCoord);
+
+        return attributes;
     }
 };
 
@@ -49,42 +54,42 @@ struct UniformBufferObject
 
 const std::vector<Vertex> vertices =
     {
-        // Front face: Z = 0.5, red
-        {{-0.5f, -0.5f,  0.5f}, {1.0f, 0.0f, 0.0f}},
-        {{ 0.5f, -0.5f,  0.5f}, {1.0f, 0.0f, 0.0f}},
-        {{ 0.5f,  0.5f,  0.5f}, {1.0f, 0.0f, 0.0f}},
-        {{-0.5f,  0.5f,  0.5f}, {1.0f, 0.0f, 0.0f}},
+        // Front face: Z = 0.5
+        {{-0.5f, -0.5f,  0.5f}, {1, 0, 0}, {0, 0}},
+        {{ 0.5f, -0.5f,  0.5f}, {1, 0, 0}, {1, 0}},
+        {{ 0.5f,  0.5f,  0.5f}, {1, 0, 0}, {1, 1}},
+        {{-0.5f,  0.5f,  0.5f}, {1, 0, 0}, {0, 1}},
 
-        // Back face: Z = -0.5, green
-        {{ 0.5f, -0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}},
-        {{-0.5f, -0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}},
-        {{-0.5f,  0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}},
-        {{ 0.5f,  0.5f, -0.5f}, {0.0f, 1.0f, 0.0f}},
+        // Back face: Z = -0.5
+        {{ 0.5f, -0.5f, -0.5f}, {0, 1, 0}, {0, 0}},
+        {{-0.5f, -0.5f, -0.5f}, {0, 1, 0}, {1, 0}},
+        {{-0.5f,  0.5f, -0.5f}, {0, 1, 0}, {1, 1}},
+        {{ 0.5f,  0.5f, -0.5f}, {0, 1, 0}, {0, 1}},
 
-        // Left face: X = -0.5, blue
-        {{-0.5f, -0.5f, -0.5f}, {0.0f, 0.0f, 1.0f}},
-        {{-0.5f, -0.5f,  0.5f}, {0.0f, 0.0f, 1.0f}},
-        {{-0.5f,  0.5f,  0.5f}, {0.0f, 0.0f, 1.0f}},
-        {{-0.5f,  0.5f, -0.5f}, {0.0f, 0.0f, 1.0f}},
+        // Left face: X = -0.5
+        {{-0.5f, -0.5f, -0.5f}, {0, 0, 1}, {0, 0}},
+        {{-0.5f, -0.5f,  0.5f}, {0, 0, 1}, {1, 0}},
+        {{-0.5f,  0.5f,  0.5f}, {0, 0, 1}, {1, 1}},
+        {{-0.5f,  0.5f, -0.5f}, {0, 0, 1}, {0, 1}},
 
-        // Right face: X = 0.5, yellow
-        {{ 0.5f, -0.5f,  0.5f}, {1.0f, 1.0f, 0.0f}},
-        {{ 0.5f, -0.5f, -0.5f}, {1.0f, 1.0f, 0.0f}},
-        {{ 0.5f,  0.5f, -0.5f}, {1.0f, 1.0f, 0.0f}},
-        {{ 0.5f,  0.5f,  0.5f}, {1.0f, 1.0f, 0.0f}},
+        // Right face: X = 0.5
+        {{ 0.5f, -0.5f,  0.5f}, {1, 1, 0}, {0, 0}},
+        {{ 0.5f, -0.5f, -0.5f}, {1, 1, 0}, {1, 0}},
+        {{ 0.5f,  0.5f, -0.5f}, {1, 1, 0}, {1, 1}},
+        {{ 0.5f,  0.5f,  0.5f}, {1, 1, 0}, {0, 1}},
 
-        // Top face: Y = 0.5, magenta
-        {{-0.5f,  0.5f,  0.5f}, {1.0f, 0.0f, 1.0f}},
-        {{ 0.5f,  0.5f,  0.5f}, {1.0f, 0.0f, 1.0f}},
-        {{ 0.5f,  0.5f, -0.5f}, {1.0f, 0.0f, 1.0f}},
-        {{-0.5f,  0.5f, -0.5f}, {1.0f, 0.0f, 1.0f}},
+        // Top face: Y = 0.5
+        {{-0.5f,  0.5f,  0.5f}, {1, 0, 1}, {0, 0}},
+        {{ 0.5f,  0.5f,  0.5f}, {1, 0, 1}, {1, 0}},
+        {{ 0.5f,  0.5f, -0.5f}, {1, 0, 1}, {1, 1}},
+        {{-0.5f,  0.5f, -0.5f}, {1, 0, 1}, {0, 1}},
 
-        // Bottom face: Y = -0.5, cyan
-        {{-0.5f, -0.5f, -0.5f}, {0.0f, 1.0f, 1.0f}},
-        {{ 0.5f, -0.5f, -0.5f}, {0.0f, 1.0f, 1.0f}},
-        {{ 0.5f, -0.5f,  0.5f}, {0.0f, 1.0f, 1.0f}},
-        {{-0.5f, -0.5f,  0.5f}, {0.0f, 1.0f, 1.0f}},
-        };
+        // Bottom face: Y = -0.5
+        {{-0.5f, -0.5f, -0.5f}, {0, 1, 1}, {0, 0}},
+        {{ 0.5f, -0.5f, -0.5f}, {0, 1, 1}, {1, 0}},
+        {{ 0.5f, -0.5f,  0.5f}, {0, 1, 1}, {1, 1}},
+        {{-0.5f, -0.5f,  0.5f}, {0, 1, 1}, {0, 1}}
+};
 
 const std::vector<uint32_t> indices =
 {

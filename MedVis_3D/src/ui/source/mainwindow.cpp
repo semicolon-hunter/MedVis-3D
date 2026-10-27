@@ -89,6 +89,11 @@ void MainWindow::initializeVulkan()
     m_vulkan_command->createCommandPool(logical_device,
                                         indices);
 
+    m_vulkan_buffers->createTexture(logical_device,
+                                    physical_device,
+                                    *m_vulkan_command,
+                                    m_vulkan->getGraphicsQueue());
+
     m_vulkan_buffers->createVertexBuffer(logical_device,
                                          physical_device);
 

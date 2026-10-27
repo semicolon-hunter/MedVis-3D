@@ -4,10 +4,16 @@
 // Buffer management
 
 #include "structs.h"
+#include "vulkancommand.h"
 
 #include <Vulkan/vulkan.h>
-#include <vector>
+#include <cstdint>
+#include <cstring>
 #include <stdexcept>
+#include <vector>
+#include <array>
+
+class VulkanCommand;
 
 class vulkanBuffer
 {
@@ -43,6 +49,10 @@ public:
                               const VkPhysicalDevice& physical_device,
                               const VkExtent2D& swapchain_extent);
 
+    void createTexture(const VkDevice& logical_device,
+                       const VkPhysicalDevice& physical_device,
+                       VulkanCommand& command_manager,
+                       const VkQueue& graphics_queue);
 
     VkBuffer getVertexBuffer() const noexcept {return vertex_buffer;}
     VkBuffer getIndexBuffer() const noexcept {return index_buffer;}
@@ -72,6 +82,11 @@ private:
     VkDeviceMemory depth_image_memory = VK_NULL_HANDLE;
     VkImageView depth_image_view = VK_NULL_HANDLE;
     VkFormat depth_format = VK_FORMAT_UNDEFINED;
+
+    VkImage texture_image = VK_NULL_HANDLE;
+    VkDeviceMemory texture_image_memory = VK_NULL_HANDLE;
+    VkImageView texture_image_view = VK_NULL_HANDLE;
+    VkSampler texture_sampler = VK_NULL_HANDLE;
 };
 
 #endif // VULKANBUFFER_H

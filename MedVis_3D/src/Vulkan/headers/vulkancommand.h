@@ -27,6 +27,12 @@ public:
                              const VkBuffer&        index_buffer,
                              const VkDescriptorSet& descriptor_set);
 
+    VkCommandBuffer beginSingleTimeCommands(const VkDevice& logical_device);
+
+    void endSingleTimeCommands(const VkDevice& logical_device,
+                               const VkQueue& graphics_queue,
+                               VkCommandBuffer command_buffer);
+
     VkCommandBuffer getCommandBuffer() const noexcept {return command_buffer;}
 
     void cleanup(const VkDevice& logical_device);
