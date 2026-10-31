@@ -1,5 +1,7 @@
 #include "../headers/vulkanpipeline.h"
 #include <stdexcept>
+#include <QDebug>
+#include <QDir>
 
 VulkanPipeline::VulkanPipeline() {}
 
@@ -10,6 +12,10 @@ void VulkanPipeline::createGraphicsPipeline(const VkRenderPass &render_pass,
 {
     auto vert_shader_code = readFile("vertex_shader.spv");
     auto frag_shader_code = readFile("fragment_shader.spv");
+
+    qDebug() << "Fragment shader path:"
+             << QDir::currentPath()
+                    + "/shaders/fragment_shader.spv";
 
     VkShaderModule vert_shader_module = createShaderModule(vert_shader_code, logical_device);
     VkShaderModule frag_shader_module = createShaderModule(frag_shader_code, logical_device);

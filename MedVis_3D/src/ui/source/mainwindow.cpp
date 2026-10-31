@@ -9,6 +9,7 @@
 #include "../../Vulkan/headers/vulkanbuffer.h"
 #include "../../Vulkan/headers/vulkancommand.h"
 #include "../../Renderer/headers/Camera.h"
+#include "../../Medical/headers/DicomLoader.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <QDebug>
@@ -109,8 +110,12 @@ void MainWindow::initializeVulkan()
 
     m_vulkan_command->createCommandBuffer(logical_device);
 
-    m_renderer->CreateSyncObjects(
-        logical_device);
+    m_renderer->CreateSyncObjects(logical_device);
+
+    m_vulkanInitialized = true;
+    // If the DICOM volume was loaded before Vulkan initialization,
+    // upload it now.
+    uploadVolumeToGPU();
 }
 
 void MainWindow::drawFrame()
@@ -142,7 +147,7 @@ void MainWindow::drawFrame()
     delta_time = std::min(delta_time, 0.1f);
     m_last_frame_time = current_time;
 
-    qDebug() << "Before camera keyboard processition: m_forward = " << m_forward;
+    //qDebug() << "Before camera keyboard processition: m_forward = " << m_forward;
     m_camera->processKeyboard(m_forward, m_backward, m_left, m_right, delta_time);
 
     ubo.model = glm::mat4(1.0f);
@@ -289,6 +294,148 @@ void MainWindow::handleMouseMovement(const QPointF& globalPosition)
     m_camera->ProcessMouseMovement(xOffset, yOffset);
 }
 
+void MainWindow::loadDicomSeries()
+{
+    const QString directory =
+        QFileDialog::getExistingDirectory(
+            this,
+            "Выберите папку с DICOM-серией",
+            QString(),
+            QFileDialog::ShowDirsOnly |
+                QFileDialog::DontResolveSymlinks
+            );
+
+    // User cancelled the dialog
+    if (directory.isEmpty())
+        return;
+
+    try
+    {
+        statusBar()->showMessage("Загрузка DICOM-серии...");
+
+        DicomLoader loader;
+
+        VolumeData loadedVolume =
+            loader.loadSeries(directory.toStdString());
+
+        if (!loadedVolume.isValid())
+        {
+            throw std::runtime_error(
+                "Loaded volume is invalid.");
+        }
+
+        // Store the loaded volume in MainWindow
+        m_volumeData = std::move(loadedVolume);
+        m_hasVolume = true;
+        uploadVolumeToGPU();
+
+        // Calculate HU range
+        const auto minMax = std::minmax_element(
+            m_volumeData.voxels.begin(),
+            m_volumeData.voxels.end()
+            );
+
+        const double memoryMiB =
+            m_volumeData.voxels.size() *
+            sizeof(float) /
+            (1024.0 * 1024.0);
+
+        // Prepare information message
+        QString information;
+
+        information += "DICOM-серия успешно загружена!\n\n";
+
+        information += QString("Размеры: %1 × %2 × %3\n")
+                           .arg(m_volumeData.dimensions[0])
+                           .arg(m_volumeData.dimensions[1])
+                           .arg(m_volumeData.dimensions[2]);
+
+        information += QString(
+                           "Spacing: %1 × %2 × %3 мм\n"
+                           )
+                           .arg(m_volumeData.spacing[0])
+                           .arg(m_volumeData.spacing[1])
+                           .arg(m_volumeData.spacing[2]);
+
+        information += QString("HU range: %1 ... %2\n")
+                           .arg(*minMax.first)
+                           .arg(*minMax.second);
+
+        information += QString("Memory: %1 MiB")
+                           .arg(memoryMiB, 0, 'f', 2);
+
+        QMessageBox::information(
+            this,
+            "DICOM Import",
+            information
+            );
+
+        statusBar()->showMessage(
+            "DICOM-серия загружена",
+            5000
+            );
+
+        qDebug() << information;
+    }
+    catch (const std::exception& e)
+    {
+        QMessageBox::critical(
+            this,
+            "Ошибка загрузки DICOM",
+            QString::fromStdString(e.what())
+            );
+
+        statusBar()->showMessage(
+            "Ошибка загрузки DICOM",
+            5000
+            );
+
+        qCritical() << "DICOM loading error:" << e.what();
+    }
+}
+
+void MainWindow::uploadVolumeToGPU()
+{
+    if (!m_hasVolume)
+        return;
+
+    if (!m_vulkanInitialized)
+        return;
+
+    if (m_volumeUploaded)
+        return;
+
+    try
+    {
+        m_vulkan_buffers->createVolumeTexture(
+            m_vulkan->getLogicalDevice(),
+            m_vulkan->getPhysicalDevice(),
+            *m_vulkan_command,
+            m_vulkan->getGraphicsQueue(),
+            m_volumeData
+            );
+
+        m_volumeUploaded = true;
+
+        // Update binding 1 of an already existing descriptor set.
+        m_vulkan_buffers->updateVolumeDescriptor(
+            m_vulkan->getLogicalDevice()
+            );
+
+        qDebug() << "DICOM volume successfully uploaded to GPU.";
+    }
+    catch (const std::exception& e)
+    {
+        qCritical() << "GPU volume upload failed:" << e.what();
+
+        QMessageBox::critical(
+            this,
+            "Ошибка загрузки GPU-текстуры",
+            QString::fromStdString(e.what())
+            );
+    }
+}
+
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
 {
     switch (event->type())
@@ -369,6 +516,20 @@ MainWindow::MainWindow(QWidget *parent)
     m_vulkan_command = new VulkanCommand();
     m_camera = new Camera();
     ui->setupUi(this);
+    // File menu
+    QMenu* fileMenu = menuBar()->addMenu("Файл");
+
+    QAction* loadDicomAction =
+        new QAction("Загрузить DICOM-серию...", this);
+
+    fileMenu->addAction(loadDicomAction);
+
+    connect(
+        loadDicomAction,
+        &QAction::triggered,
+        this,
+        &MainWindow::loadDicomSeries
+        );
 
     m_renderWidget = new VulkanRenderWidget(this);
 

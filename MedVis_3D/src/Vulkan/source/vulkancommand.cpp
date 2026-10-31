@@ -16,17 +16,25 @@ void VulkanCommand::createCommandPool(const VkDevice &logical_device,
     }
 }
 
-void VulkanCommand::createCommandBuffer(const VkDevice &logical_device)
+void VulkanCommand::createCommandBuffer(const VkDevice& logical_device)
 {
+    if (command_pool == VK_NULL_HANDLE)
+    {
+        throw std::runtime_error("Command pool has not been created!");
+    }
+
     VkCommandBufferAllocateInfo alloc_info{};
     alloc_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
     alloc_info.commandPool = command_pool;
     alloc_info.commandBufferCount = 1;
     alloc_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 
-    if (vkAllocateCommandBuffers(logical_device, &alloc_info, &command_buffer) != VK_SUCCESS)
+    if (vkAllocateCommandBuffers(
+            logical_device,
+            &alloc_info,
+            &command_buffer) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to allocate command buffer!");
+        throw std::runtime_error("Failed to allocate command buffer!");
     }
 }
 
@@ -116,6 +124,11 @@ void VulkanCommand::recordCommandBuffer(const VkFramebuffer& framebuffer,
 VkCommandBuffer VulkanCommand::beginSingleTimeCommands(
     const VkDevice& logical_device)
 {
+    if (command_pool == VK_NULL_HANDLE)
+    {
+        throw std::runtime_error("Command pool has not been created!");
+    }
+
     VkCommandBufferAllocateInfo alloc_info{};
     alloc_info.sType =
         VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
@@ -184,9 +197,8 @@ void VulkanCommand::endSingleTimeCommands(
 
     if (vkQueueWaitIdle(graphics_queue) != VK_SUCCESS)
     {
-        vkFreeCommandBuffers(
-            logical_device, command_pool, 1, &cmd);
-
+        // Do not free a command buffer while its execution
+        // status is unknown.
         throw std::runtime_error(
             "Failed to wait for graphics queue!");
     }

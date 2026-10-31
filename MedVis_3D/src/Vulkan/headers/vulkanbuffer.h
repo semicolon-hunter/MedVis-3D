@@ -5,6 +5,7 @@
 
 #include "structs.h"
 #include "vulkancommand.h"
+#include "../../Medical/headers/VolumeData.h"
 
 #include <Vulkan/vulkan.h>
 #include <cstdint>
@@ -54,6 +55,14 @@ public:
                        VulkanCommand& command_manager,
                        const VkQueue& graphics_queue);
 
+    void createVolumeTexture(const VkDevice& logical_device,
+                             const VkPhysicalDevice& physical_device,
+                             VulkanCommand& command_manager,
+                             const VkQueue& graphics_queue,
+                             const VolumeData& volume);
+
+    void updateVolumeDescriptor(const VkDevice& logical_device);
+
     VkBuffer getVertexBuffer() const noexcept {return vertex_buffer;}
     VkBuffer getIndexBuffer() const noexcept {return index_buffer;}
     VkFramebuffer getSwapchainFrameBuffer(int image_index) const noexcept {return swapchain_frame_buffers[image_index];}
@@ -87,6 +96,11 @@ private:
     VkDeviceMemory texture_image_memory = VK_NULL_HANDLE;
     VkImageView texture_image_view = VK_NULL_HANDLE;
     VkSampler texture_sampler = VK_NULL_HANDLE;
+
+    VkImage volume_image = VK_NULL_HANDLE;
+    VkDeviceMemory volume_image_memory = VK_NULL_HANDLE;
+    VkImageView volume_image_view = VK_NULL_HANDLE;
+    VkSampler volume_sampler = VK_NULL_HANDLE;
 };
 
 #endif // VULKANBUFFER_H

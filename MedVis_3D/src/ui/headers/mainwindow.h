@@ -4,6 +4,7 @@
 // Qt UI main window
 
 #include "ui_mainwindow.h"
+#include "../../Medical/headers/VolumeData.h"
 
 #include <QMainWindow>
 #include <qlayout.h>
@@ -14,6 +15,16 @@
 #include <QEvent>
 #include <QPointF>
 
+#include <QFileDialog>
+#include <QMessageBox>
+#include <QAction>
+#include <QMenu>
+#include <QStatusBar>
+
+#include <algorithm>
+#include <exception>
+#include <utility>
+
 class VulkanRenderWidget;
 class VulkanContext;
 class VulkanSwapchain;
@@ -22,6 +33,7 @@ class Camera;
 class VulkanPipeline;
 class vulkanBuffer;
 class VulkanCommand;
+class DicomLoader;
 
 QT_BEGIN_NAMESPACE
 namespace Ui
@@ -52,6 +64,15 @@ protected:
 
 private:
     void handleMouseMovement(const QPointF& globalPosition);
+
+    // DICOM
+    void loadDicomSeries();
+    void uploadVolumeToGPU();
+
+    VolumeData m_volumeData;
+    bool m_hasVolume = false;
+    bool m_vulkanInitialized = false;
+    bool m_volumeUploaded = false;
 
     Ui::MainWindow *ui;
     QTimer* m_render_timer;
