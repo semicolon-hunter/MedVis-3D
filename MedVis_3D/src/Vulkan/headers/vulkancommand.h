@@ -25,7 +25,8 @@ public:
                              const VkPipelineLayout& pipeline_layout,
                              const VkBuffer&        vertex_buffer,
                              const VkBuffer&        index_buffer,
-                             const VkDescriptorSet& descriptor_set);
+                             const VkDescriptorSet& descriptor_set,
+                             uint32_t               index_count);
 
     VkCommandBuffer beginSingleTimeCommands(const VkDevice& logical_device);
 

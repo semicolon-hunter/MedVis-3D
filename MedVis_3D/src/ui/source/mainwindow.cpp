@@ -36,13 +36,13 @@ void MainWindow::initializeVulkan()
     if (physical_device == VK_NULL_HANDLE)
         throw std::runtime_error("physical_device is NULL!");
 
-    QueueFamilyIndices indices =
+    QueueFamilyIndices queue_family_indices =
         m_vulkan->getQueueFamilies();
 
 
     if (!m_swapchain->createSwapChain(m_renderWidget->window()->width(),
                                       m_renderWidget->window()->height(),
-                                      indices,
+                                      queue_family_indices,
                                       logical_device,
                                       physical_device,
                                       m_vulkan->getSurface()))
@@ -88,18 +88,24 @@ void MainWindow::initializeVulkan()
                                          logical_device);
 
     m_vulkan_command->createCommandPool(logical_device,
-                                        indices);
+                                        queue_family_indices);
 
     m_vulkan_buffers->createTexture(logical_device,
                                     physical_device,
                                     *m_vulkan_command,
                                     m_vulkan->getGraphicsQueue());
 
-    m_vulkan_buffers->createVertexBuffer(logical_device,
-                                         physical_device);
+    m_vulkan_buffers->createVertexBuffer(
+        logical_device,
+        physical_device,
+        quadVertices
+        );
 
-    m_vulkan_buffers->createIndexBuffer(logical_device,
-                                        physical_device);
+    m_vulkan_buffers->createIndexBuffer(
+        logical_device,
+        physical_device,
+        quadIndices
+        );
 
     m_vulkan_buffers->createUniformBuffer(logical_device,
                                           physical_device);
@@ -120,6 +126,9 @@ void MainWindow::initializeVulkan()
 
 void MainWindow::drawFrame()
 {
+    if (!m_volumeUploaded)
+        return;
+
     VkDevice logical_device = m_vulkan->getLogicalDevice();
 
     VkFence in_flight_fence = m_renderer->getInFlightFence();
@@ -155,17 +164,74 @@ void MainWindow::drawFrame()
 
     VkExtent2D extent = m_swapchain->getSwapchainExtent();
 
-    ubo.proj = glm::perspective(glm::radians(45.0f),
-                                extent.width / static_cast<float>(extent.height),
-                                0.1f,
-                                100.0f);
+    float aspectRatio =
+        extent.width / static_cast<float>(extent.height);
+
+    float viewHeight = 4.0f;
+    float viewWidth = viewHeight * aspectRatio;
+
+    ubo.proj = glm::orthoRH_ZO(
+        -viewWidth / 2.0f, viewWidth / 2.0f,
+        -viewHeight / 2.0f, viewHeight / 2.0f,
+        0.1f, 100.0f
+        );
+
+
+    // ubo.proj = glm::ortho(-viewWidth / 2.0f,
+    //                       viewWidth / 2.0f,
+    //                       -viewHeight / 2.0f,
+    //                       viewHeight / 2.0f,
+    //                       0.1f,
+    //                       100.0f);
 
     // Vulkan has inverted Y compared to OpenGL's usual projection convention.
     ubo.proj[1][1] *= -1.0f;
 
+    ubo.invView = glm::inverse(ubo.view);
+    ubo.invProj = glm::inverse(ubo.proj);
+
+    // Physical dimensions of the complete voxel volume.
+    // Each voxel occupies a full spacing interval.
+
+    glm::vec3 physicalSize(
+        m_volumeData.dimensions[0] * m_volumeData.spacing[0],
+        m_volumeData.dimensions[1] * m_volumeData.spacing[1],
+        m_volumeData.dimensions[2] * m_volumeData.spacing[2]
+        );
+
+    // Largest physical dimension in millimeters.
+
+    float maxDimension = std::max(
+        physicalSize.x,
+        std::max(physicalSize.y, physicalSize.z)
+        );
+
+    // Normalize the volume dimensions.
+
+    glm::vec3 normalizedSize = physicalSize / maxDimension;
+
+    ubo.volumeSize = glm::vec4(
+        normalizedSize,
+        maxDimension
+        );
+
+    // Pass voxel spacing to the GPU.
+
+    ubo.volumeSpacing = glm::vec4(
+        glm::vec3(
+            m_volumeData.spacing[0],
+            m_volumeData.spacing[1],
+            m_volumeData.spacing[2]
+            ),
+        0.0f
+        );
+
     m_vulkan_buffers->updateUniformBuffer(
         logical_device,
         ubo);
+
+    qDebug() << "Descriptor set used for drawing:"
+             << m_vulkan_buffers->getDescriptorSet();
 
     vkResetCommandBuffer(m_vulkan_command->getCommandBuffer(), 0);
     m_vulkan_command->recordCommandBuffer(
@@ -176,7 +242,8 @@ void MainWindow::drawFrame()
         m_graphics_pipeline->getPipelineLayout(),
         m_vulkan_buffers->getVertexBuffer(),
         m_vulkan_buffers->getIndexBuffer(),
-        m_vulkan_buffers->getDescriptorSet());
+        m_vulkan_buffers->getDescriptorSet(),
+        static_cast<uint32_t>(quadIndices.size()));
 
     VkSemaphore wait_semaphores[] = {m_renderer->getImageAvailableSemaphore()};
     VkSemaphore signal_semaphores[] = {m_renderer->getFinishedSemaphore()};
@@ -414,14 +481,9 @@ void MainWindow::uploadVolumeToGPU()
             m_vulkan->getGraphicsQueue(),
             m_volumeData
             );
-
-        m_volumeUploaded = true;
-
         // Update binding 1 of an already existing descriptor set.
-        m_vulkan_buffers->updateVolumeDescriptor(
-            m_vulkan->getLogicalDevice()
-            );
-
+        m_vulkan_buffers->updateVolumeDescriptor(m_vulkan->getLogicalDevice());
+        m_volumeUploaded = true;
         qDebug() << "DICOM volume successfully uploaded to GPU.";
     }
     catch (const std::exception& e)

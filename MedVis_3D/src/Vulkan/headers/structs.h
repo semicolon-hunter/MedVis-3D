@@ -45,13 +45,17 @@ struct Vertex {
     }
 };
 
-struct UniformBufferObject
-{
+struct UniformBufferObject {
     glm::mat4 model;
     glm::mat4 view;
     glm::mat4 proj;
-};
 
+    glm::mat4 invView;
+    glm::mat4 invProj;
+
+    glm::vec4 volumeSize;
+    glm::vec4 volumeSpacing;
+};
 
 const std::vector<Vertex> vertices =
     {
@@ -102,6 +106,39 @@ const std::vector<uint32_t> indices =
     20, 21, 22,  22, 23, 20  // Bottom
 };
 
+const std::vector<Vertex> sliceVertices =
+{
+    // Bottom-left
+    {{-0.5f, -0.5f, 0.0f}, {1, 1, 1}, {0.0f, 0.0f}},
+
+    // Bottom-right
+    {{ 0.5f, -0.5f, 0.0f}, {1, 1, 1}, {1.0f, 0.0f}},
+
+    // Top-right
+    {{ 0.5f,  0.5f, 0.0f}, {1, 1, 1}, {1.0f, 1.0f}},
+
+    // Top-left
+    {{-0.5f,  0.5f, 0.0f}, {1, 1, 1}, {0.0f, 1.0f}}
+};
+
+const std::vector<uint32_t> sliceIndices =
+{
+    0, 1, 2,
+    2, 3, 0
+};
+
+const std::vector<Vertex> quadVertices = {
+    // Position                 Color                  TexCoord
+    {{-1.0f, -1.0f, 0.0f},     {1.0f, 1.0f, 1.0f},   {0.0f, 0.0f}},
+    {{ 1.0f, -1.0f, 0.0f},     {1.0f, 1.0f, 1.0f},   {1.0f, 0.0f}},
+    {{ 1.0f,  1.0f, 0.0f},     {1.0f, 1.0f, 1.0f},   {1.0f, 1.0f}},
+    {{-1.0f,  1.0f, 0.0f},     {1.0f, 1.0f, 1.0f},   {0.0f, 1.0f}}
+};
+
+const std::vector<uint32_t> quadIndices = {
+    0, 1, 2,
+    2, 3, 0
+};
 
 struct QueueFamilyIndices
 {

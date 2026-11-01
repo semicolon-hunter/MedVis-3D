@@ -10,12 +10,8 @@ void VulkanPipeline::createGraphicsPipeline(const VkRenderPass &render_pass,
                                             const VkExtent2D &swapchain_extent,
                                             const VkDevice &logical_device)
 {
-    auto vert_shader_code = readFile("vertex_shader.spv");
-    auto frag_shader_code = readFile("fragment_shader.spv");
-
-    qDebug() << "Fragment shader path:"
-             << QDir::currentPath()
-                    + "/shaders/fragment_shader.spv";
+    auto vert_shader_code = readFile("../../compiled_shaders/vertex_shader.spv");
+    auto frag_shader_code = readFile("../../compiled_shaders/fragment_shader.spv");
 
     VkShaderModule vert_shader_module = createShaderModule(vert_shader_code, logical_device);
     VkShaderModule frag_shader_module = createShaderModule(frag_shader_code, logical_device);
@@ -84,8 +80,8 @@ void VulkanPipeline::createGraphicsPipeline(const VkRenderPass &render_pass,
     depth_stencil.sType =
         VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
 
-    depth_stencil.depthTestEnable = VK_TRUE;
-    depth_stencil.depthWriteEnable = VK_TRUE;
+    depth_stencil.depthTestEnable = VK_FALSE;
+    depth_stencil.depthWriteEnable = VK_FALSE;
     depth_stencil.depthCompareOp = VK_COMPARE_OP_LESS;
 
     depth_stencil.depthBoundsTestEnable = VK_FALSE;
@@ -150,7 +146,8 @@ void VulkanPipeline::createDescriptorSetLayout(
     bindings[0].binding = 0;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     bindings[0].descriptorCount = 1;
-    bindings[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    bindings[0].stageFlags = VK_SHADER_STAGE_VERTEX_BIT |
+                             VK_SHADER_STAGE_FRAGMENT_BIT;
 
     // Binding 1: текстура для fragment shader.
     bindings[1].binding = 1;

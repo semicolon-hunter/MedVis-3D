@@ -30,10 +30,12 @@ public:
                             const VkDevice &logical_device);
 
     void createVertexBuffer(const VkDevice &logical_device,
-                            const VkPhysicalDevice& physical_device);
+                            const VkPhysicalDevice& physical_device,
+                            const std::vector<Vertex>& vertices);
 
     void createIndexBuffer( const VkDevice& logical_device,
-                            const VkPhysicalDevice& physical_device);
+                            const VkPhysicalDevice& physical_device,
+                            const std::vector<uint32_t>& indices);
 
     void createUniformBuffer(const VkDevice& logical_device,
                              const VkPhysicalDevice& physical_device);

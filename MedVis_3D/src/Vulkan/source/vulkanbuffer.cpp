@@ -1,5 +1,7 @@
 #include "../headers/vulkanbuffer.h"
 
+#include <QDebug>
+
 vulkanBuffer::vulkanBuffer() {}
 
 vulkanBuffer::~vulkanBuffer() {}
@@ -213,10 +215,16 @@ void vulkanBuffer::createFrameBuffers(
     }
 }
 
-void vulkanBuffer::createVertexBuffer(const VkDevice &logical_device,
-                                      const VkPhysicalDevice &physical_device)
+void vulkanBuffer::createVertexBuffer(
+    const VkDevice& logical_device,
+    const VkPhysicalDevice& physical_device,
+    const std::vector<Vertex>& vertices)
 {
-    VkDeviceSize buffer_size = sizeof(Vertex) * vertices.size();
+    if (vertices.empty())
+        throw std::runtime_error("Vertex data is empty!");
+
+    VkDeviceSize buffer_size =
+        sizeof(Vertex) * vertices.size();
 
     VkBufferCreateInfo buffer_info{};
     buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -224,76 +232,142 @@ void vulkanBuffer::createVertexBuffer(const VkDevice &logical_device,
     buffer_info.usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
     buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-    if (vkCreateBuffer(logical_device, &buffer_info, nullptr, &vertex_buffer) != VK_SUCCESS)
+    if (vkCreateBuffer(
+            logical_device,
+            &buffer_info,
+            nullptr,
+            &vertex_buffer) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to create vertex buffer!");
+        throw std::runtime_error("Failed to create vertex buffer!");
     }
 
-    VkMemoryRequirements memRequirements;
-    vkGetBufferMemoryRequirements(logical_device, vertex_buffer, &memRequirements);
+    VkMemoryRequirements memRequirements{};
+    vkGetBufferMemoryRequirements(
+        logical_device,
+        vertex_buffer,
+        &memRequirements);
 
     VkMemoryAllocateInfo alloc_info{};
     alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     alloc_info.allocationSize = memRequirements.size;
-    alloc_info.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits,
-                                                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                                                VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                                                physical_device);
+    alloc_info.memoryTypeIndex = findMemoryType(
+        memRequirements.memoryTypeBits,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        physical_device);
 
-    if (vkAllocateMemory(logical_device, &alloc_info, nullptr, &vertex_buffer_memory) != VK_SUCCESS)
+    if (vkAllocateMemory(
+            logical_device,
+            &alloc_info,
+            nullptr,
+            &vertex_buffer_memory) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to allocate vertex buffer memory!");
+        throw std::runtime_error(
+            "Failed to allocate vertex buffer memory!");
     }
 
-    vkBindBufferMemory(logical_device, vertex_buffer, vertex_buffer_memory, 0);
+    if (vkBindBufferMemory(
+            logical_device,
+            vertex_buffer,
+            vertex_buffer_memory,
+            0) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Failed to bind vertex buffer memory!");
+    }
 
-    void* data;
-    vkMapMemory(logical_device, vertex_buffer_memory, 0, buffer_size, 0, &data);
-    memcpy(data, vertices.data(), buffer_size);
+    void* data = nullptr;
+
+    if (vkMapMemory(
+            logical_device,
+            vertex_buffer_memory,
+            0,
+            buffer_size,
+            0,
+            &data) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Failed to map vertex buffer memory!");
+    }
+
+    std::memcpy(data, vertices.data(), buffer_size);
+
     vkUnmapMemory(logical_device, vertex_buffer_memory);
 }
 
-void vulkanBuffer::createIndexBuffer(const VkDevice& logical_device,
-                                     const VkPhysicalDevice& physical_device)
+void vulkanBuffer::createIndexBuffer(
+    const VkDevice& logical_device,
+    const VkPhysicalDevice& physical_device,
+    const std::vector<uint32_t>& indices)
 {
-    VkDeviceSize buffer_size = sizeof(uint32_t) * indices.size();
+    if (indices.empty())
+        throw std::runtime_error("Index data is empty!");
+
+    VkDeviceSize buffer_size =
+        sizeof(uint32_t) * indices.size();
 
     VkBufferCreateInfo buffer_info{};
-
     buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
     buffer_info.size = buffer_size;
     buffer_info.usage = VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
     buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-    if (vkCreateBuffer(logical_device, &buffer_info, nullptr, &index_buffer) != VK_SUCCESS)
+    if (vkCreateBuffer(
+            logical_device,
+            &buffer_info,
+            nullptr,
+            &index_buffer) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to create index buffer!");
+        throw std::runtime_error("Failed to create index buffer!");
     }
 
-    VkMemoryRequirements memRequirements;
-
-    vkGetBufferMemoryRequirements(logical_device, index_buffer, &memRequirements);
+    VkMemoryRequirements memRequirements{};
+    vkGetBufferMemoryRequirements(
+        logical_device,
+        index_buffer,
+        &memRequirements);
 
     VkMemoryAllocateInfo alloc_info{};
-
     alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     alloc_info.allocationSize = memRequirements.size;
+    alloc_info.memoryTypeIndex = findMemoryType(
+        memRequirements.memoryTypeBits,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        physical_device);
 
-    alloc_info.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits,
-                                                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                                                VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-                                                physical_device);
-
-    if (vkAllocateMemory(logical_device, &alloc_info, nullptr, &index_buffer_memory) != VK_SUCCESS)
+    if (vkAllocateMemory(
+            logical_device,
+            &alloc_info,
+            nullptr,
+            &index_buffer_memory) != VK_SUCCESS)
     {
-        throw std::runtime_error("failed to allocate index buffer memory!");
+        throw std::runtime_error(
+            "Failed to allocate index buffer memory!");
     }
 
-    vkBindBufferMemory(logical_device, index_buffer, index_buffer_memory, 0);
-    void* data;
+    if (vkBindBufferMemory(
+            logical_device,
+            index_buffer,
+            index_buffer_memory,
+            0) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Failed to bind index buffer memory!");
+    }
 
-    vkMapMemory(logical_device, index_buffer_memory, 0, buffer_size, 0, &data );
-    memcpy(data, indices.data(), buffer_size);
+    void* data = nullptr;
+
+    if (vkMapMemory(
+            logical_device,
+            index_buffer_memory,
+            0,
+            buffer_size,
+            0,
+            &data) != VK_SUCCESS)
+    {
+        throw std::runtime_error("Failed to map index buffer memory!");
+    }
+
+    std::memcpy(data, indices.data(), buffer_size);
+
     vkUnmapMemory(logical_device, index_buffer_memory);
 }
 
@@ -1345,6 +1419,11 @@ void vulkanBuffer::updateVolumeDescriptor(const VkDevice& logical_device)
     write.descriptorType =
         VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
     write.pImageInfo = &image_info;
+
+    qDebug() << "Updating volume descriptor:";
+    qDebug() << "Descriptor set:" << descriptor_set;
+    qDebug() << "Volume image view:" << volume_image_view;
+    qDebug() << "Volume sampler:" << volume_sampler;
 
     vkUpdateDescriptorSets(
         logical_device,

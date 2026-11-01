@@ -1,5 +1,7 @@
 #include "../headers/vulkancommand.h"
 
+#include <QDebug>
+
 VulkanCommand::VulkanCommand() {}
 
 void VulkanCommand::createCommandPool(const VkDevice &logical_device,
@@ -45,7 +47,8 @@ void VulkanCommand::recordCommandBuffer(const VkFramebuffer& framebuffer,
                                         const VkPipelineLayout& pipeline_layout,
                                         const VkBuffer& vertex_buffer,
                                         const VkBuffer& index_buffer,
-                                        const VkDescriptorSet& descriptor_set)
+                                        const VkDescriptorSet& descriptor_set,
+                                        uint32_t index_count)
 {
     VkCommandBufferBeginInfo begin_info{};
     begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
@@ -104,9 +107,11 @@ void VulkanCommand::recordCommandBuffer(const VkFramebuffer& framebuffer,
     vkCmdBindVertexBuffers(command_buffer, 0, 1, vertex_buffers, offsets);
     vkCmdBindIndexBuffer(command_buffer, index_buffer, 0, VK_INDEX_TYPE_UINT32);
 
+    qDebug() << "DrawIndexed called. Index count:" << index_count;
+
     vkCmdDrawIndexed(
         command_buffer,
-        static_cast<uint32_t>(indices.size()),
+        index_count,
         1,
         0,
         0,
