@@ -49,12 +49,15 @@ struct UniformBufferObject {
     glm::mat4 model;
     glm::mat4 view;
     glm::mat4 proj;
-
     glm::mat4 invView;
     glm::mat4 invProj;
 
+    glm::mat4 volumeToWorld;
+    glm::mat4 worldToVolume;
+
     glm::vec4 volumeSize;
     glm::vec4 volumeSpacing;
+    glm::vec4 windowParams;
 };
 
 const std::vector<Vertex> vertices =

@@ -7,14 +7,16 @@ layout(binding = 0) uniform UniformBufferObject {
     mat4 model;
     mat4 view;
     mat4 proj;
-
     mat4 invView;
     mat4 invProj;
 
+    mat4 volumeToWorld;
+    mat4 worldToVolume;
+
     vec4 volumeSize;
     vec4 volumeSpacing;
+    vec4 windowParams;
 } ubo;
-
 layout(binding = 1) uniform sampler3D volumeSampler;
 
 layout(location = 0) out vec4 outColor;
@@ -70,23 +72,35 @@ bool intersectBox(
 
 vec4 transferFunction(float hu)
 {
+    // Read Window Level and Window Width from UBO.
+    float windowLevel = ubo.windowParams.x;
+    float windowWidth = max(ubo.windowParams.y, 1.0);
+
+    // Calculate the visible HU range.
+    float windowMin = windowLevel - windowWidth * 0.5;
+
+    // Normalize HU into the [0, 1] range.
+    float intensity = clamp(
+        (hu - windowMin) / windowWidth,
+        0.0,
+        1.0
+    );
+
     // Soft tissue.
     float softTissue =
         smoothstep(-150.0, -50.0, hu) *
         (1.0 - smoothstep(150.0, 250.0, hu));
 
     // Bone.
-    float bone =
-        smoothstep(200.0, 500.0, hu);
+    float bone = smoothstep(200.0, 500.0, hu);
 
-    // Grayscale colors.
-    vec3 softColor = vec3(0.65);
-    vec3 boneColor = vec3(0.95);
+    // Grayscale colors adjusted by Window Level / Width.
+    vec3 softColor = vec3(intensity * 0.75);
+    vec3 boneColor = vec3(intensity * 1.0);
 
-    // Mix colors depending on HU.
     vec3 color = mix(softColor, boneColor, bone);
 
-    // Opacity.
+    // HU-based opacity.
     float alpha =
         softTissue * 0.015 +
         bone * 0.08;
@@ -125,10 +139,21 @@ void main()
     vec3 farWorld =
         (ubo.invView * farView).xyz;
 
-    vec3 rayOrigin = nearWorld;
+    // Ray in World space
+    vec3 rayOriginWorld = nearWorld.xyz;
+    vec3 rayDirectionWorld =
+        normalize(farWorld.xyz - nearWorld.xyz);
 
-    vec3 rayDirection =
-        normalize(farWorld - nearWorld);
+    // Transform ray from World space to Volume space
+    vec3 rayOrigin = (
+        ubo.worldToVolume *
+        vec4(rayOriginWorld, 1.0)
+    ).xyz;
+
+    vec3 rayDirection = normalize((
+        ubo.worldToVolume *
+        vec4(rayDirectionWorld, 0.0)
+    ).xyz);
 
 
     // --------------------------------------------------

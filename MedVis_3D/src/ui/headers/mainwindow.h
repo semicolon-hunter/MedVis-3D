@@ -20,6 +20,12 @@
 #include <QAction>
 #include <QMenu>
 #include <QStatusBar>
+#include <QSlider>
+#include <QLabel>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QFrame>
+#include <QPushButton>
 
 #include <algorithm>
 #include <exception>
@@ -69,6 +75,12 @@ private:
     void loadDicomSeries();
     void uploadVolumeToGPU();
 
+    void setWindowLevel(float level);
+    void setWindowWidth(float width);
+
+    float m_windowLevel = 500.0f;
+    float m_windowWidth = 2000.0f;
+
     VolumeData m_volumeData;
     bool m_hasVolume = false;
     bool m_vulkanInitialized = false;
@@ -88,6 +100,8 @@ private:
     float m_last_mouseY = 0.0f;
 
     bool m_first_mouse = true;
+
+    QLabel* m_volumeInfoLabel = nullptr;
 
     VulkanRenderWidget* m_renderWidget;
     VulkanContext*      m_vulkan;

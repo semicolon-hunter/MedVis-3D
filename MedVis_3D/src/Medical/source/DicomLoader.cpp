@@ -70,6 +70,15 @@ double dot(const Vec3& a, const Vec3& b)
     return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
+Vec3 subtract(const Vec3& a, const Vec3& b)
+{
+    return {
+        a.x - b.x,
+        a.y - b.y,
+        a.z - b.z
+    };
+}
+
 Vec3 normalize(const Vec3& v)
 {
     const double length = std::sqrt(dot(v, v));
@@ -458,6 +467,29 @@ VolumeData DicomLoader::loadSeries(
         referenceOrientation[5]
     };
 
+    // Validate DICOM orientation vectors
+    const double rowLength = std::sqrt(
+        dot(rowDirection, rowDirection));
+
+    const double columnLength = std::sqrt(
+        dot(columnDirection, columnDirection));
+
+    const double orthogonality = dot(
+        rowDirection,
+        columnDirection);
+
+    constexpr double orientationTolerance = 1e-4;
+
+    if (std::abs(rowLength - 1.0) > orientationTolerance ||
+        std::abs(columnLength - 1.0) > orientationTolerance ||
+        std::abs(orthogonality) > orientationTolerance)
+    {
+        throw std::runtime_error(
+            "Invalid DICOM orientation: direction vectors "
+            "must be normalized and orthogonal.");
+    }
+
+    // Calculate slice normal
     const Vec3 normal = normalize(
         cross(rowDirection, columnDirection));
 
@@ -474,6 +506,51 @@ VolumeData DicomLoader::loadSeries(
         {
             return a.projection < b.projection;
         });
+
+    // --------------------------------------------------------
+    // 4. Detect in-plane slice displacement (gantry tilt)
+    // --------------------------------------------------------
+
+    constexpr double gantryTiltTolerance = 0.1; // millimeters
+
+    for (size_t i = 1; i < slices.size(); ++i)
+    {
+        // Actual displacement between consecutive slices
+        const Vec3 displacement = subtract(
+            slices[i].position,
+            slices[i - 1].position
+            );
+
+        // Expected displacement along the slice normal
+        const double normalDistance = dot(
+            displacement,
+            normal
+            );
+
+        const Vec3 expectedDisplacement = {
+            normal.x * normalDistance,
+            normal.y * normalDistance,
+            normal.z * normalDistance
+        };
+
+        // Difference represents in-plane displacement
+        const Vec3 inPlaneDisplacement = subtract(
+            displacement,
+            expectedDisplacement
+            );
+
+        const double inPlaneDistance = std::sqrt(
+            dot(inPlaneDisplacement, inPlaneDisplacement)
+            );
+
+        if (inPlaneDistance > gantryTiltTolerance)
+        {
+            throw std::runtime_error(
+                "Gantry tilt or in-plane slice displacement detected. "
+                "Volume resampling is required."
+                );
+        }
+    }
 
     // --------------------------------------------------------
     // 4. Calculate slice spacing
@@ -554,6 +631,7 @@ VolumeData DicomLoader::loadSeries(
         rowDirection.y, columnDirection.y, normal.y,
         rowDirection.z, columnDirection.z, normal.z
     };
+
 
     const size_t totalVoxels = volume.voxelCount();
 

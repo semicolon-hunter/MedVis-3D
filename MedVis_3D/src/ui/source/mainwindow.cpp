@@ -124,6 +124,7 @@ void MainWindow::initializeVulkan()
     uploadVolumeToGPU();
 }
 
+
 void MainWindow::drawFrame()
 {
     if (!m_volumeUploaded)
@@ -132,33 +133,52 @@ void MainWindow::drawFrame()
     VkDevice logical_device = m_vulkan->getLogicalDevice();
 
     VkFence in_flight_fence = m_renderer->getInFlightFence();
-    vkWaitForFences(logical_device, 1, &in_flight_fence, VK_TRUE, UINT64_MAX);
+
+    vkWaitForFences(
+        logical_device,
+        1,
+        &in_flight_fence,
+        VK_TRUE,
+        UINT64_MAX
+        );
 
     uint32_t image_index;
-    VkResult result = vkAcquireNextImageKHR(logical_device,
-                                            m_swapchain->getSwapchain(),
-                                            UINT64_MAX,
-                                            m_renderer->getImageAvailableSemaphore(),
-                                            VK_NULL_HANDLE,
-                                            &image_index);
+
+    VkResult result = vkAcquireNextImageKHR(
+        logical_device,
+        m_swapchain->getSwapchain(),
+        UINT64_MAX,
+        m_renderer->getImageAvailableSemaphore(),
+        VK_NULL_HANDLE,
+        &image_index
+        );
 
     if (result != VK_SUCCESS)
-    {
         throw std::runtime_error("failed to acquire swapchain image!");
-    }
 
     vkResetFences(logical_device, 1, &in_flight_fence);
 
     UniformBufferObject ubo{};
 
     auto current_time = std::chrono::steady_clock::now();
-    float delta_time = std::chrono::duration<float>(current_time - m_last_frame_time).count();
+
+    float delta_time =
+        std::chrono::duration<float>(
+            current_time - m_last_frame_time
+            ).count();
+
     delta_time = std::min(delta_time, 0.1f);
     m_last_frame_time = current_time;
 
-    //qDebug() << "Before camera keyboard processition: m_forward = " << m_forward;
-    m_camera->processKeyboard(m_forward, m_backward, m_left, m_right, delta_time);
+    m_camera->processKeyboard(
+        m_forward,
+        m_backward,
+        m_left,
+        m_right,
+        delta_time
+        );
 
+    // Camera matrices
     ubo.model = glm::mat4(1.0f);
     ubo.view = m_camera->getMatrixView();
 
@@ -171,43 +191,35 @@ void MainWindow::drawFrame()
     float viewWidth = viewHeight * aspectRatio;
 
     ubo.proj = glm::orthoRH_ZO(
-        -viewWidth / 2.0f, viewWidth / 2.0f,
-        -viewHeight / 2.0f, viewHeight / 2.0f,
-        0.1f, 100.0f
+        -viewWidth / 2.0f,
+        viewWidth / 2.0f,
+        -viewHeight / 2.0f,
+        viewHeight / 2.0f,
+        0.1f,
+        100.0f
         );
 
-
-    // ubo.proj = glm::ortho(-viewWidth / 2.0f,
-    //                       viewWidth / 2.0f,
-    //                       -viewHeight / 2.0f,
-    //                       viewHeight / 2.0f,
-    //                       0.1f,
-    //                       100.0f);
-
-    // Vulkan has inverted Y compared to OpenGL's usual projection convention.
+    // Vulkan Y-axis correction
     ubo.proj[1][1] *= -1.0f;
 
     ubo.invView = glm::inverse(ubo.view);
     ubo.invProj = glm::inverse(ubo.proj);
 
-    // Physical dimensions of the complete voxel volume.
-    // Each voxel occupies a full spacing interval.
 
+    // Physical dimensions of the complete voxel volume
     glm::vec3 physicalSize(
         m_volumeData.dimensions[0] * m_volumeData.spacing[0],
         m_volumeData.dimensions[1] * m_volumeData.spacing[1],
         m_volumeData.dimensions[2] * m_volumeData.spacing[2]
         );
 
-    // Largest physical dimension in millimeters.
-
+    // Largest physical dimension in millimeters
     float maxDimension = std::max(
         physicalSize.x,
         std::max(physicalSize.y, physicalSize.z)
         );
 
-    // Normalize the volume dimensions.
-
+    // Normalize volume dimensions
     glm::vec3 normalizedSize = physicalSize / maxDimension;
 
     ubo.volumeSize = glm::vec4(
@@ -215,8 +227,38 @@ void MainWindow::drawFrame()
         maxDimension
         );
 
-    // Pass voxel spacing to the GPU.
 
+    // Volume orientation: Volume space -> World space
+    glm::mat4 volumeToWorld(1.0f);
+
+    for (int row = 0; row < 3; ++row)
+    {
+        for (int col = 0; col < 3; ++col)
+        {
+            volumeToWorld[col][row] =
+                static_cast<float>(
+                    m_volumeData.direction[row * 3 + col]
+                    );
+        }
+    }
+
+    ubo.volumeToWorld = volumeToWorld;
+    ubo.worldToVolume = glm::inverse(volumeToWorld);
+
+
+    // DEBUG: Print DICOM direction matrix
+    qDebug() << "DICOM direction matrix:";
+
+    for (int row = 0; row < 3; ++row)
+    {
+        qDebug()
+        << m_volumeData.direction[row * 3]
+        << m_volumeData.direction[row * 3 + 1]
+        << m_volumeData.direction[row * 3 + 2];
+    }
+
+
+    // Pass voxel spacing to GPU
     ubo.volumeSpacing = glm::vec4(
         glm::vec3(
             m_volumeData.spacing[0],
@@ -226,14 +268,27 @@ void MainWindow::drawFrame()
         0.0f
         );
 
+    ubo.windowParams = glm::vec4(
+        m_windowLevel,
+        m_windowWidth,
+        0.0f,
+        0.0f
+        );
+
+
+    // Update uniform buffer
     m_vulkan_buffers->updateUniformBuffer(
         logical_device,
-        ubo);
+        ubo
+        );
 
-    qDebug() << "Descriptor set used for drawing:"
-             << m_vulkan_buffers->getDescriptorSet();
 
-    vkResetCommandBuffer(m_vulkan_command->getCommandBuffer(), 0);
+    // Record command buffer
+    vkResetCommandBuffer(
+        m_vulkan_command->getCommandBuffer(),
+        0
+        );
+
     m_vulkan_command->recordCommandBuffer(
         m_vulkan_buffers->getSwapchainFrameBuffer(image_index),
         m_renderer->getRenderPass(),
@@ -243,40 +298,72 @@ void MainWindow::drawFrame()
         m_vulkan_buffers->getVertexBuffer(),
         m_vulkan_buffers->getIndexBuffer(),
         m_vulkan_buffers->getDescriptorSet(),
-        static_cast<uint32_t>(quadIndices.size()));
+        static_cast<uint32_t>(quadIndices.size())
+        );
 
-    VkSemaphore wait_semaphores[] = {m_renderer->getImageAvailableSemaphore()};
-    VkSemaphore signal_semaphores[] = {m_renderer->getFinishedSemaphore()};
-    VkPipelineStageFlags wait_stages[] = {VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
-    VkCommandBuffer command_buffer = m_vulkan_command->getCommandBuffer();
 
-    VkSubmitInfo submit_info{};
-    submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submit_info.waitSemaphoreCount = 1;
-    submit_info.pWaitSemaphores = wait_semaphores;
-    submit_info.pWaitDstStageMask = wait_stages;
-    submit_info.commandBufferCount = 1;
-    submit_info.pCommandBuffers = &command_buffer;
-    submit_info.signalSemaphoreCount = 1;
-    submit_info.pSignalSemaphores = signal_semaphores;
+    // Submit command buffer
+    VkSemaphore wait_semaphores[] = {
+        m_renderer->getImageAvailableSemaphore()
+};
 
-    if (vkQueueSubmit(m_vulkan->getGraphicsQueue(), 1, &submit_info, in_flight_fence) != VK_SUCCESS)
-    {
-        throw std::runtime_error("failed to submit draw command buffer!");
-    }
+// Остальную часть Submit / Present оставь такой,
+// какой она была в твоей исходной функции.
 
-    VkSwapchainKHR swapchains[] = {m_swapchain->getSwapchain()};
 
-    VkPresentInfoKHR present_info{};
-    present_info.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-    present_info.waitSemaphoreCount = 1;
-    present_info.pWaitSemaphores = signal_semaphores;
-    present_info.swapchainCount = 1;
-    present_info.pSwapchains = swapchains;
-    present_info.pImageIndices = &image_index;
+VkSemaphore signal_semaphores[] = {
+    m_renderer->getFinishedSemaphore()
+};
 
-    vkQueuePresentKHR(m_vulkan->getPresentQueue(), &present_info);
+VkPipelineStageFlags wait_stages[] = {
+    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+};
+
+VkCommandBuffer command_buffer =
+    m_vulkan_command->getCommandBuffer();
+
+VkSubmitInfo submit_info{};
+
+submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+submit_info.waitSemaphoreCount = 1;
+submit_info.pWaitSemaphores = wait_semaphores;
+submit_info.pWaitDstStageMask = wait_stages;
+submit_info.commandBufferCount = 1;
+submit_info.pCommandBuffers = &command_buffer;
+submit_info.signalSemaphoreCount = 1;
+submit_info.pSignalSemaphores = signal_semaphores;
+
+if (vkQueueSubmit(
+        m_vulkan->getGraphicsQueue(),
+        1,
+        &submit_info,
+        in_flight_fence
+        ) != VK_SUCCESS)
+{
+    throw std::runtime_error("failed to submit draw command buffer!");
 }
+
+
+// Present rendered image
+VkSwapchainKHR swapchains[] = {
+    m_swapchain->getSwapchain()
+};
+
+VkPresentInfoKHR present_info{};
+
+present_info.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+present_info.waitSemaphoreCount = 1;
+present_info.pWaitSemaphores = signal_semaphores;
+present_info.swapchainCount = 1;
+present_info.pSwapchains = swapchains;
+present_info.pImageIndices = &image_index;
+
+vkQueuePresentKHR(
+    m_vulkan->getPresentQueue(),
+    &present_info
+    );
+}
+
 
 void MainWindow::keyPressEvent(QKeyEvent *event)
 {
@@ -496,6 +583,17 @@ void MainWindow::uploadVolumeToGPU()
             QString::fromStdString(e.what())
             );
     }
+}
+
+void MainWindow::setWindowLevel(float level)
+{
+    m_windowLevel = level;
+}
+
+void MainWindow::setWindowWidth(float width)
+{
+    // Window Width must be greater than zero.
+    m_windowWidth = std::max(width, 1.0f);
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event)
