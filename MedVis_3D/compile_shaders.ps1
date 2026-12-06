@@ -1,9 +1,9 @@
 # =========================================
 # compile_shaders.ps1
-# Автоматическая компиляция шейдеров Vulkan
+# Automatic Vulkan shader compilation
 # =========================================
 
-# Путь к glslc через переменную окружения VULKAN_SDK
+# Path to glslc via the VULKAN_SDK environment variable
 $glslc = "$env:VULKAN_SDK\Bin\glslc.exe"
 
 if (-not (Test-Path $glslc)) {
@@ -11,7 +11,7 @@ if (-not (Test-Path $glslc)) {
     exit 1
 }
 
-# Папка с исходниками шейдеров (относительно скрипта)
+# Folder containing shader source files (relative to the script)
 $shaderDir = "$PSScriptRoot\Shaders"
 
 if (-not (Test-Path $shaderDir)) {
@@ -19,7 +19,7 @@ if (-not (Test-Path $shaderDir)) {
     exit 1
 }
 
-# Папка для скомпилированных шейдеров
+# Folder for compiled shaders
 $outputDir = "$PSScriptRoot\compiled_shaders"
 if (-not (Test-Path $outputDir)) {
     New-Item -ItemType Directory -Path $outputDir | Out-Null
@@ -27,7 +27,7 @@ if (-not (Test-Path $outputDir)) {
 
 Write-Host "Compiling shaders from $shaderDir → $outputDir" -ForegroundColor Cyan
 
-# Ищем все шейдеры
+# Searching for all shaders
 Get-ChildItem $shaderDir -Include *.vert, *.frag, *.comp -Recurse | ForEach-Object {
 
     $inputFile = $_.FullName

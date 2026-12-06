@@ -20,42 +20,26 @@ void vulkanBuffer::cleanup(const VkDevice& logical_device)
     // 2. Destroy depth resources in dependency order.
     if (depth_image_view != VK_NULL_HANDLE)
     {
-        vkDestroyImageView(
-            logical_device,
-            depth_image_view,
-            nullptr);
-
+        vkDestroyImageView(logical_device, depth_image_view,nullptr);
         depth_image_view = VK_NULL_HANDLE;
     }
 
     if (depth_image != VK_NULL_HANDLE)
     {
-        vkDestroyImage(
-            logical_device,
-            depth_image,
-            nullptr);
-
+        vkDestroyImage(logical_device, depth_image, nullptr);
         depth_image = VK_NULL_HANDLE;
     }
 
     if (depth_image_memory != VK_NULL_HANDLE)
     {
-        vkFreeMemory(
-            logical_device,
-            depth_image_memory,
-            nullptr);
-
+        vkFreeMemory(logical_device, depth_image_memory, nullptr);
         depth_image_memory = VK_NULL_HANDLE;
     }
 
     // 3. Destroy descriptor pool and uniform buffer.
     if (descriptor_pool != VK_NULL_HANDLE)
     {
-        vkDestroyDescriptorPool(
-            logical_device,
-            descriptor_pool,
-            nullptr);
-
+        vkDestroyDescriptorPool(logical_device, descriptor_pool, nullptr);
         descriptor_pool = VK_NULL_HANDLE;
     }
 
@@ -110,21 +94,13 @@ void vulkanBuffer::cleanup(const VkDevice& logical_device)
 
     if (uniform_buffer != VK_NULL_HANDLE)
     {
-        vkDestroyBuffer(
-            logical_device,
-            uniform_buffer,
-            nullptr);
-
+        vkDestroyBuffer(logical_device, uniform_buffer,nullptr);
         uniform_buffer = VK_NULL_HANDLE;
     }
 
     if (uniform_buffer_memory != VK_NULL_HANDLE)
     {
-        vkFreeMemory(
-            logical_device,
-            uniform_buffer_memory,
-            nullptr);
-
+        vkFreeMemory(logical_device, uniform_buffer_memory, nullptr);
         uniform_buffer_memory = VK_NULL_HANDLE;
     }
 
@@ -547,11 +523,10 @@ void vulkanBuffer::createDepthResources(
     image_info.samples = VK_SAMPLE_COUNT_1_BIT;
     image_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-    if (vkCreateImage(
-            logical_device,
-            &image_info,
-            nullptr,
-            &depth_image) != VK_SUCCESS)
+    if (vkCreateImage(logical_device,
+                      &image_info,
+                      nullptr,
+                      &depth_image) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to create depth image!");
     }
@@ -564,26 +539,22 @@ void vulkanBuffer::createDepthResources(
     VkMemoryAllocateInfo alloc_info{};
     alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
     alloc_info.allocationSize = memory_requirements.size;
-    alloc_info.memoryTypeIndex = findMemoryType(
-        memory_requirements.memoryTypeBits,
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-        physical_device
-        );
+    alloc_info.memoryTypeIndex = findMemoryType(memory_requirements.memoryTypeBits,
+                                                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                                                physical_device);
 
-    if (vkAllocateMemory(
-            logical_device,
-            &alloc_info,
-            nullptr,
-            &depth_image_memory) != VK_SUCCESS)
+    if (vkAllocateMemory(logical_device,
+                         &alloc_info,
+                         nullptr,
+                         &depth_image_memory) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to allocate depth image memory!");
     }
 
-    if (vkBindImageMemory(
-            logical_device,
-            depth_image,
-            depth_image_memory,
-            0) != VK_SUCCESS)
+    if (vkBindImageMemory(logical_device,
+                          depth_image,
+                          depth_image_memory,
+                          0) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to bind depth image memory!");
     }
@@ -609,11 +580,10 @@ void vulkanBuffer::createDepthResources(
         view_info.subresourceRange.aspectMask |= VK_IMAGE_ASPECT_STENCIL_BIT;
     }
 
-    if (vkCreateImageView(
-            logical_device,
-            &view_info,
-            nullptr,
-            &depth_image_view) != VK_SUCCESS)
+    if (vkCreateImageView(logical_device,
+                          &view_info,
+                          nullptr,
+                          &depth_image_view) != VK_SUCCESS)
     {
         throw std::runtime_error("failed to create depth image view!");
     }
@@ -940,12 +910,8 @@ void vulkanBuffer::createTexture(
         graphics_queue,
         command_buffer);
 
-    // The copy has completed because endSingleTimeCommands
-    // waits for the graphics queue to become idle.
-    vkFreeMemory(
-        logical_device, staging_memory, nullptr);
-    vkDestroyBuffer(
-        logical_device, staging_buffer, nullptr);
+    vkFreeMemory(logical_device, staging_memory, nullptr);
+    vkDestroyBuffer(logical_device, staging_buffer, nullptr);
 
     // --------------------------------------------------
     // 5. Create an image view.

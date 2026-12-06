@@ -30,15 +30,14 @@ void MainWindow::initializeVulkan()
     if (logical_device == VK_NULL_HANDLE)
         throw std::runtime_error("logical_device is NULL!");
 
-    VkPhysicalDevice physical_device =
-        m_vulkan->getPhysicalDevice();
+    VkPhysicalDevice physical_device = m_vulkan->getPhysicalDevice();
 
     if (physical_device == VK_NULL_HANDLE)
+    {
         throw std::runtime_error("physical_device is NULL!");
+    }
 
-    QueueFamilyIndices queue_family_indices =
-        m_vulkan->getQueueFamilies();
-
+    QueueFamilyIndices queue_family_indices = m_vulkan->getQueueFamilies();
 
     if (!m_swapchain->createSwapChain(m_renderWidget->window()->width(),
                                       m_renderWidget->window()->height(),
@@ -51,21 +50,17 @@ void MainWindow::initializeVulkan()
         throw std::runtime_error("Swapchain creation failed!");
     }
 
-    VkExtent2D swapchain_extent =
-        m_swapchain->getSwapchainExtent();
+    VkExtent2D swapchain_extent = m_swapchain->getSwapchainExtent();
 
     m_swapchain->createImageViews(logical_device);
 
-    std::vector<VkImageView> swapchain_image_views =
-        m_swapchain->getSwapchainImageViews();
+    std::vector<VkImageView> swapchain_image_views = m_swapchain->getSwapchainImageViews();
 
-    VkFormat depth_format =
-        m_vulkan_buffers->findDepthFormat(physical_device);
+    VkFormat depth_format = m_vulkan_buffers->findDepthFormat(physical_device);
 
-    m_vulkan_buffers->createDepthResources(
-        logical_device,
-        physical_device,
-        swapchain_extent);
+    m_vulkan_buffers->createDepthResources(logical_device,
+                                           physical_device,
+                                           swapchain_extent);
 
     m_renderer->createRenderPass(
         logical_device,
@@ -245,19 +240,6 @@ void MainWindow::drawFrame()
     ubo.volumeToWorld = volumeToWorld;
     ubo.worldToVolume = glm::inverse(volumeToWorld);
 
-
-    // DEBUG: Print DICOM direction matrix
-    qDebug() << "DICOM direction matrix:";
-
-    for (int row = 0; row < 3; ++row)
-    {
-        qDebug()
-        << m_volumeData.direction[row * 3]
-        << m_volumeData.direction[row * 3 + 1]
-        << m_volumeData.direction[row * 3 + 2];
-    }
-
-
     // Pass voxel spacing to GPU
     ubo.volumeSpacing = glm::vec4(
         glm::vec3(
@@ -306,10 +288,6 @@ void MainWindow::drawFrame()
     VkSemaphore wait_semaphores[] = {
         m_renderer->getImageAvailableSemaphore()
 };
-
-// Остальную часть Submit / Present оставь такой,
-// какой она была в твоей исходной функции.
-
 
 VkSemaphore signal_semaphores[] = {
     m_renderer->getFinishedSemaphore()
@@ -367,12 +345,10 @@ vkQueuePresentKHR(
 
 void MainWindow::keyPressEvent(QKeyEvent *event)
 {
-    qDebug() << "PRESSING KEY: " << event->key();
     switch(event->key())
     {
     case Qt::Key_W:
         m_forward = true;
-        qDebug() << "W PRESSED";
         break;
 
     case Qt::Key_A:
@@ -395,12 +371,10 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
 
 void MainWindow::keyReleaseEvent(QKeyEvent *event)
 {
-    qDebug() << "RELEASING KEY: " << event->key();
     switch(event->key())
     {
     case Qt::Key_W:
         m_forward = false;
-        qDebug() << "W RELEASED";
         break;
 
     case Qt::Key_A:
@@ -453,7 +427,7 @@ void MainWindow::loadDicomSeries()
     const QString directory =
         QFileDialog::getExistingDirectory(
             this,
-            "Выберите папку с DICOM-серией",
+            "Select the folder containing the DICOM series",
             QString(),
             QFileDialog::ShowDirsOnly |
                 QFileDialog::DontResolveSymlinks
@@ -461,21 +435,21 @@ void MainWindow::loadDicomSeries()
 
     // User cancelled the dialog
     if (directory.isEmpty())
+    {
         return;
+    }
 
     try
     {
-        statusBar()->showMessage("Загрузка DICOM-серии...");
+        statusBar()->showMessage("Loading a DICOM series...");
 
         DicomLoader loader;
 
-        VolumeData loadedVolume =
-            loader.loadSeries(directory.toStdString());
+        VolumeData loadedVolume = loader.loadSeries(directory.toStdString());
 
         if (!loadedVolume.isValid())
         {
-            throw std::runtime_error(
-                "Loaded volume is invalid.");
+            throw std::runtime_error("Loaded volume is invalid.");
         }
 
         // Store the loaded volume in MainWindow
@@ -484,22 +458,17 @@ void MainWindow::loadDicomSeries()
         uploadVolumeToGPU();
 
         // Calculate HU range
-        const auto minMax = std::minmax_element(
-            m_volumeData.voxels.begin(),
-            m_volumeData.voxels.end()
-            );
+        const auto minMax = std::minmax_element(m_volumeData.voxels.begin(),
+                                                m_volumeData.voxels.end());
 
-        const double memoryMiB =
-            m_volumeData.voxels.size() *
-            sizeof(float) /
-            (1024.0 * 1024.0);
+        const double memoryMiB = m_volumeData.voxels.size() * sizeof(float) / (1024.0 * 1024.0);
 
         // Prepare information message
         QString information;
 
-        information += "DICOM-серия успешно загружена!\n\n";
+        information += "DICOM series successfully loaded!\n\n";
 
-        information += QString("Размеры: %1 × %2 × %3\n")
+        information += QString("Dimensions: %1 × %2 × %3\n")
                            .arg(m_volumeData.dimensions[0])
                            .arg(m_volumeData.dimensions[1])
                            .arg(m_volumeData.dimensions[2]);
@@ -518,16 +487,9 @@ void MainWindow::loadDicomSeries()
         information += QString("Memory: %1 MiB")
                            .arg(memoryMiB, 0, 'f', 2);
 
-        QMessageBox::information(
-            this,
-            "DICOM Import",
-            information
-            );
+        QMessageBox::information(this, "DICOM Import", information);
 
-        statusBar()->showMessage(
-            "DICOM-серия загружена",
-            5000
-            );
+        statusBar()->showMessage("DICOM series loaded", 5000);
 
         qDebug() << information;
     }
@@ -535,12 +497,12 @@ void MainWindow::loadDicomSeries()
     {
         QMessageBox::critical(
             this,
-            "Ошибка загрузки DICOM",
+            "DICOM loading error",
             QString::fromStdString(e.what())
             );
 
         statusBar()->showMessage(
-            "Ошибка загрузки DICOM",
+            "DICOM loading error",
             5000
             );
 
@@ -551,23 +513,27 @@ void MainWindow::loadDicomSeries()
 void MainWindow::uploadVolumeToGPU()
 {
     if (!m_hasVolume)
+    {
         return;
+    }
 
     if (!m_vulkanInitialized)
+    {
         return;
+    }
 
     if (m_volumeUploaded)
+    {
         return;
+    }
 
     try
     {
-        m_vulkan_buffers->createVolumeTexture(
-            m_vulkan->getLogicalDevice(),
-            m_vulkan->getPhysicalDevice(),
-            *m_vulkan_command,
-            m_vulkan->getGraphicsQueue(),
-            m_volumeData
-            );
+        m_vulkan_buffers->createVolumeTexture(m_vulkan->getLogicalDevice(),
+                                              m_vulkan->getPhysicalDevice(),
+                                              *m_vulkan_command,
+                                              m_vulkan->getGraphicsQueue(),
+                                              m_volumeData);
         // Update binding 1 of an already existing descriptor set.
         m_vulkan_buffers->updateVolumeDescriptor(m_vulkan->getLogicalDevice());
         m_volumeUploaded = true;
@@ -579,7 +545,7 @@ void MainWindow::uploadVolumeToGPU()
 
         QMessageBox::critical(
             this,
-            "Ошибка загрузки GPU-текстуры",
+            "GPU texture loading error",
             QString::fromStdString(e.what())
             );
     }
@@ -677,10 +643,10 @@ MainWindow::MainWindow(QWidget *parent)
     m_camera = new Camera();
     ui->setupUi(this);
     // File menu
-    QMenu* fileMenu = menuBar()->addMenu("Файл");
+    QMenu* fileMenu = menuBar()->addMenu("File");
 
     QAction* loadDicomAction =
-        new QAction("Загрузить DICOM-серию...", this);
+        new QAction("Load DICOM series...", this);
 
     fileMenu->addAction(loadDicomAction);
 

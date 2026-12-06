@@ -107,8 +107,6 @@ void VulkanCommand::recordCommandBuffer(const VkFramebuffer& framebuffer,
     vkCmdBindVertexBuffers(command_buffer, 0, 1, vertex_buffers, offsets);
     vkCmdBindIndexBuffer(command_buffer, index_buffer, 0, VK_INDEX_TYPE_UINT32);
 
-    qDebug() << "DrawIndexed called. Index count:" << index_count;
-
     vkCmdDrawIndexed(
         command_buffer,
         index_count,
@@ -135,36 +133,26 @@ VkCommandBuffer VulkanCommand::beginSingleTimeCommands(
     }
 
     VkCommandBufferAllocateInfo alloc_info{};
-    alloc_info.sType =
-        VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    alloc_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
     alloc_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     alloc_info.commandPool = command_pool;
     alloc_info.commandBufferCount = 1;
 
     VkCommandBuffer cmd = VK_NULL_HANDLE;
 
-    if (vkAllocateCommandBuffers(
-            logical_device,
-            &alloc_info,
-            &cmd) != VK_SUCCESS)
+    if (vkAllocateCommandBuffers(logical_device, &alloc_info, &cmd) != VK_SUCCESS)
     {
-        throw std::runtime_error(
-            "Failed to allocate one-time command buffer!");
+        throw std::runtime_error("Failed to allocate one-time command buffer!");
     }
 
     VkCommandBufferBeginInfo begin_info{};
-    begin_info.sType =
-        VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    begin_info.flags =
-        VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
 
     if (vkBeginCommandBuffer(cmd, &begin_info) != VK_SUCCESS)
     {
-        vkFreeCommandBuffers(
-            logical_device, command_pool, 1, &cmd);
-
-        throw std::runtime_error(
-            "Failed to begin one-time command buffer!");
+        vkFreeCommandBuffers(logical_device, command_pool, 1, &cmd);
+        throw std::runtime_error("Failed to begin one-time command buffer!");
     }
 
     return cmd;
@@ -177,11 +165,8 @@ void VulkanCommand::endSingleTimeCommands(
 {
     if (vkEndCommandBuffer(cmd) != VK_SUCCESS)
     {
-        vkFreeCommandBuffers(
-            logical_device, command_pool, 1, &cmd);
-
-        throw std::runtime_error(
-            "Failed to end one-time command buffer!");
+        vkFreeCommandBuffers(logical_device, command_pool, 1, &cmd);
+        throw std::runtime_error("Failed to end one-time command buffer!");
     }
 
     VkSubmitInfo submit_info{};
@@ -189,27 +174,21 @@ void VulkanCommand::endSingleTimeCommands(
     submit_info.commandBufferCount = 1;
     submit_info.pCommandBuffers = &cmd;
 
-    if (vkQueueSubmit(
-            graphics_queue, 1, &submit_info, VK_NULL_HANDLE)
-        != VK_SUCCESS)
+    if (vkQueueSubmit(graphics_queue, 1, &submit_info, VK_NULL_HANDLE) != VK_SUCCESS)
     {
-        vkFreeCommandBuffers(
-            logical_device, command_pool, 1, &cmd);
+        vkFreeCommandBuffers(logical_device, command_pool, 1, &cmd);
 
-        throw std::runtime_error(
-            "Failed to submit one-time command buffer!");
+        throw std::runtime_error("Failed to submit one-time command buffer!");
     }
 
     if (vkQueueWaitIdle(graphics_queue) != VK_SUCCESS)
     {
         // Do not free a command buffer while its execution
         // status is unknown.
-        throw std::runtime_error(
-            "Failed to wait for graphics queue!");
+        throw std::runtime_error("Failed to wait for graphics queue!");
     }
 
-    vkFreeCommandBuffers(
-        logical_device, command_pool, 1, &cmd);
+    vkFreeCommandBuffers(logical_device, command_pool, 1, &cmd);
 }
 
 void VulkanCommand::cleanup(const VkDevice &logical_device)

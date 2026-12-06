@@ -18,13 +18,10 @@ Camera::Camera() :
 void Camera::processKeyboard(bool forward, bool backward, bool left_movement, bool right_movement, float delta_time)
 {
     float velocity = movement_speed * delta_time;
-    //qDebug() << "Calculated camera velocity! Velocity = " << velocity;
 
     if (forward)
     {
         position += front * velocity;
-        //qDebug() << "Moving camera forward! Position!";
-
     }
 
     if (backward)
@@ -60,8 +57,6 @@ void Camera::ProcessMouseMovement(float xOffset, float yOffset)
     {
         pitch = -89.0f;
     }
-
-    //qDebug() << "Moving camera according to mouse! xOffset = " << xOffset << " yOffset = " << yOffset;
 
     updateVectors();
 }
