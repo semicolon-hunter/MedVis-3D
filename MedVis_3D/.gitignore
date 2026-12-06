@@ -81,7 +81,6 @@ CMakeLists.txt.user*
 .uic/
 /build*/
 
-compiled_shaders/
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
